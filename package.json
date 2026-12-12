@@ -1,0 +1,27 @@
+{
+  "name": "@klock/js",
+  "version": "1.0.0",
+  "type": "module",
+  "packageManager": "pnpm@11.5.1",
+  "sideEffects": false,
+  "files": ["dist"],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "generate": "openapi-typescript ../klock-core/api/openapi.yaml -o src/api/schema.d.ts",
+    "build": "tsc && mkdir -p dist/api && cp src/api/schema.d.ts dist/api/",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.15.0"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.10.1",
+    "typescript": "^5.9.3"
+  }
+}
