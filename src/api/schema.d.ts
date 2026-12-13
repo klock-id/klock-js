@@ -36,6 +36,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/v1/tenants/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteTenant"];
+        options?: never;
+        head?: never;
+        patch: operations["updateTenant"];
+        trace?: never;
+    };
     "/api/v1/admin/tenants": {
         parameters: {
             query?: never;
@@ -574,7 +592,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Consume a verification or email-change token */
+        /** Consume a signup verification or email-change token */
         post: operations["verifyEmail"];
         delete?: never;
         options?: never;
@@ -1111,9 +1129,13 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         TenantInfo: {
+            /** Format: uuid */
+            id?: string;
             slug: string;
             name: string;
             issuerUrl: string;
+            /** @enum {string} */
+            status?: "active" | "suspended";
         };
         CurrentSession: {
             /** Format: uuid */
@@ -1451,6 +1473,8 @@ export interface operations {
             /** @description Current session and effective permissions */
             200: {
                 headers: {
+                    /** @description Current CSRF proof when authenticated with a browser session cookie */
+                    "X-CSRF-Token"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1502,6 +1526,55 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TenantInfo"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteTenant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tenant permanently disabled and removed from the catalog; audit history retained */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateTenant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "active" | "suspended";
+                };
+            };
+        };
+        responses: {
+            /** @description Tenant status updated */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };
@@ -2360,7 +2433,9 @@ export interface operations {
     getJWKS: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2371,11 +2446,22 @@ export interface operations {
                 headers: {
                     /** @description Public verification keys can be cached for one hour */
                     "Cache-Control": string;
+                    ETag: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["JWKS"];
                 };
+            };
+            /** @description The cached key set is unchanged */
+            304: {
+                headers: {
+                    /** @description Public verification keys can be cached for one hour */
+                    "Cache-Control": string;
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };
@@ -2389,9 +2475,11 @@ export interface operations {
         };
         requestBody: components["requestBodies"]["Password"];
         responses: {
-            /** @description Registration submitted */
+            /** @description Registration submitted; keep the enrollment proof separate from the email link */
             202: {
                 headers: {
+                    /** @description Proof for signup verification and resend when the HttpOnly enrollment cookie is unavailable */
+                    "X-Klock-Enrollment-Token": string;
                     [name: string]: unknown;
                 };
                 content?: never;
@@ -2440,7 +2528,15 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: components["requestBodies"]["Code"];
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    /** @description Required for signup verification unless the browser has the enrollment cookie */
+                    enrollmentToken?: string;
+                };
+            };
+        };
         responses: {
             /** @description Email verified */
             204: {
@@ -2459,7 +2555,16 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: components["requestBodies"]["Email"];
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                    /** @description Enrollment proof from signup, unless the browser has the enrollment cookie */
+                    enrollmentToken?: string;
+                };
+            };
+        };
         responses: {
             /** @description Verification request accepted */
             202: {

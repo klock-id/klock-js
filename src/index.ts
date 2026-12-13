@@ -9,15 +9,19 @@ export type KlockOptions = {
   /** Tenant-scoped API root, e.g. /t/default or https://login.example.com. */
   baseUrl: string;
   tenant: string;
+  /** Fixed package identifier of the Klock adapter constructing this client. */
+  sdkAdapter?: `${'react' | 'klock-ui'}/${number}.${number}.${number}`;
   onStepUpRequired?: () => void;
 };
 
+const sessionPath = '/auth/session/me' satisfies keyof paths;
 const refreshPath = '/auth/session/refresh' satisfies keyof paths;
+const csrfHeader = 'X-CSRF-Token';
 
 // A 401 on a public sign-in or proof exchange is not an expired session.
 type Route = 'protected' | 'tokens';
 const routes: Partial<Record<string, Route>> = {
-  '/auth/session/me': 'protected',
+  [sessionPath]: 'protected',
   '/auth/session/switch-org': 'protected',
   '/auth/organization/accept': 'protected',
   '/auth/email/change-request': 'protected',
@@ -43,34 +47,67 @@ async function inspectJSON(response: Response) {
   }
 }
 
-export function createKlockClient({ baseUrl, tenant, onStepUpRequired }: KlockOptions): KlockClient {
+export function createKlockClient({ baseUrl, tenant, sdkAdapter, onStepUpRequired }: KlockOptions): KlockClient {
+  if (sdkAdapter !== undefined &&
+      (typeof sdkAdapter !== 'string' || !/^(?:react|klock-ui)\/\d+\.\d+\.\d+$/.test(sdkAdapter))) {
+    throw new TypeError('Expected a Klock adapter name and version, e.g. react/0.1.0');
+  }
+  const sdk = 'klock-js/0.1.0' + (sdkAdapter ? `; ${sdkAdapter}` : '');
   const endpoint = new URL(baseUrl, globalThis.location?.href);
+  if (/[?#]/.test(endpoint.href)) throw new TypeError('Expected an API root without a query or fragment');
   const base = endpoint.href.replace(/\/+$/, '');
-  const sameHost = !globalThis.location || endpoint.hostname === location.hostname;
+  const sameOrigin = !globalThis.location || endpoint.origin === location.origin;
   const prefix = `__Host-klk_csrf_${tenant}=`;
   let remoteProof: string | undefined;
+  let restoring: Promise<void> | undefined;
 
-  function proof() {
-    // Host-only cookies on a different login host aren't visible to this page.
-    if (!sameHost) return remoteProof;
-    return globalThis.document?.cookie.split(/;\s*/)
-      .find(cookie => cookie.startsWith(prefix))?.slice(prefix.length);
+  function rememberSessionProof(response: Response, previous: string | undefined) {
+    // A slow discovery response must not overwrite a proof from a newer session.
+    if (response.ok && !response.redirected && remoteProof === previous) {
+      const token = response.headers.get(csrfHeader);
+      if (token) remoteProof = token;
+    }
+  }
+
+  async function restoreProof() {
+    const previous = remoteProof;
+    const response = await fetch(new Request(base + sessionPath, {
+      credentials: 'include', cache: 'no-store', redirect: 'manual', headers: { 'X-Klock-SDK': sdk },
+    }));
+    rememberSessionProof(response, previous);
+    await response.body?.cancel();
   }
 
   async function send(request: Request, path: string) {
-    if (request.credentials !== 'omit' && !/^(GET|HEAD|OPTIONS)$/.test(request.method)) {
-      const token = proof();
-      if (token) request.headers.set('X-CSRF-Token', token);
+    const cookieRequest = request.credentials === 'include' ||
+      (sameOrigin && request.credentials === 'same-origin');
+    if (cookieRequest && !/^(GET|HEAD|OPTIONS)$/.test(request.method)) {
+      if (!sameOrigin && !remoteProof && !request.headers.has(csrfHeader)) {
+        await (restoring ??= restoreProof().finally(() => { restoring = undefined; }));
+      }
+      const token = sameOrigin
+        ? globalThis.document?.cookie.split(/;\s*/).find(cookie => cookie.startsWith(prefix))?.slice(prefix.length)
+        : remoteProof;
+      if (token) {
+        // Return the redirect instead of letting Fetch forward the proof.
+        if (request.redirect === 'follow') request = new Request(request, { redirect: 'manual' });
+        request.headers.set(csrfHeader, token);
+      }
     }
+    const previous = remoteProof;
     const response = await fetch(request);
+    if (!sameOrigin && cookieRequest) {
+      if (request.method === 'GET' && path === sessionPath) {
+        rememberSessionProof(response, previous);
+      } else if (response.status === 200 && !response.redirected &&
+          (routes[path] === 'tokens' || /^\/(?:auth\/broker\/[^/]+\/callback|saml\/[^/]+\/acs)$/.test(path))) {
+        const tokens: components['schemas']['SessionTokens'] | undefined = await inspectJSON(response);
+        remoteProof = tokens?.csrfToken;
+      }
+    }
     if (response.status === 403 && onStepUpRequired) {
       const error: components['schemas']['ErrorResponse'] | undefined = await inspectJSON(response);
       if (error?.code === 'step_up_required') onStepUpRequired();
-    }
-    if (!sameHost && request.credentials === 'include' && response.status === 200 &&
-        (routes[path] === 'tokens' || /^\/(?:auth\/broker\/[^/]+\/callback|saml\/[^/]+\/acs)$/.test(path))) {
-      const tokens: components['schemas']['SessionTokens'] | undefined = await inspectJSON(response);
-      remoteProof = tokens?.csrfToken;
     }
     return response;
   }
@@ -81,7 +118,7 @@ export function createKlockClient({ baseUrl, tenant, onStepUpRequired }: KlockOp
   async function rotate() {
     try {
       const response = await send(new Request(base + refreshPath, {
-        method: 'POST', credentials: 'include',
+        method: 'POST', credentials: 'include', headers: { 'X-Klock-SDK': sdk },
       }), refreshPath);
       await response.body?.cancel();
       return response.ok;
@@ -90,12 +127,12 @@ export function createKlockClient({ baseUrl, tenant, onStepUpRequired }: KlockOp
     }
   }
 
-  return createClient<paths>({
+  const scopedRequests = new WeakSet<Request>();
+  const client = createClient<paths>({
     baseUrl: base,
     credentials: 'include',
     async fetch(request) {
-      // Per-call base URL overrides must not receive this tenant's proof.
-      if (!request.url.startsWith(`${base}/`)) return fetch(request);
+      if (!scopedRequests.has(request) || !request.url.startsWith(`${base}/`)) return fetch(request);
       const path = request.url.slice(base.length).split('?', 1)[0];
       const protectedRoute = path.startsWith('/api/v1/admin/') || routes[path] === 'protected' ||
         (path.startsWith('/auth/broker/') && path.endsWith('/link'));
@@ -116,4 +153,15 @@ export function createKlockClient({ baseUrl, tenant, onStepUpRequired }: KlockOp
       return send(replay, path);
     },
   });
+  // Per-call fetch adapters bypass the client fetch hook, but not middleware.
+  client.use({
+    onRequest({ request, options }) {
+      request.headers.set('X-Klock-SDK', sdk);
+      // An override can also point at a nested path on the same server.
+      if (options.baseUrl === base || new URL(options.baseUrl, globalThis.location?.href).href.replace(/\/+$/, '') === base) {
+        scopedRequests.add(request);
+      }
+    },
+  });
+  return client;
 }
