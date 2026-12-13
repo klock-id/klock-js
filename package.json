@@ -1,6 +1,6 @@
 {
-  "name": "@klock/js",
-  "version": "1.0.0",
+  "name": "@klock-id/js",
+  "version": "0.1.0",
   "type": "module",
   "packageManager": "pnpm@11.5.1",
   "sideEffects": false,
@@ -15,6 +15,7 @@
   "scripts": {
     "generate": "openapi-typescript ../klock-core/api/openapi.yaml -o src/api/schema.d.ts",
     "build": "tsc && mkdir -p dist/api && cp src/api/schema.d.ts dist/api/",
+    "prepack": "pnpm run build",
     "test": "node --test"
   },
   "dependencies": {

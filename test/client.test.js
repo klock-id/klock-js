@@ -3,9 +3,12 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { text } from 'node:stream/consumers';
 import test from 'node:test';
-import { createKlockClient } from '@klock/js';
+import { createKlockClient } from '@klock-id/js';
+import pkg from '../package.json' with { type: 'json' };
 
+const sdk = `klock-js/${pkg.version}`;
 const root = '/t/acme';
+const session = `${root}/auth/session/me`;
 const refresh = `${root}/auth/session/refresh`;
 const switchOrg = `${root}/auth/session/switch-org`;
 const denied = [401, { code: 'session_expired' }];
@@ -14,14 +17,15 @@ const denied = [401, { code: 'session_expired' }];
 // requests, and the client has to preserve the original response for parsing.
 async function serve(t, handle) {
   const server = createServer(async (req, res) => {
-    const [status, value] = await handle({
+    const [status, value, headers] = await handle({
       path: req.url,
       method: req.method,
       proof: req.headers['x-csrf-token'],
+      sdk: req.headers['x-klock-sdk'],
       body: await text(req),
     });
     const plain = typeof value === 'string';
-    res.writeHead(status, { 'Content-Type': plain ? 'text/plain' : 'application/json' });
+    res.writeHead(status, { 'Content-Type': plain ? 'text/plain' : 'application/json', ...headers });
     res.end(plain ? value : JSON.stringify(value));
   });
   server.listen(0, '127.0.0.1');
@@ -66,12 +70,12 @@ test('concurrent mutations and a late 401 share rotation and replay their own bo
     const results = await Promise.all(ids.map(orgId =>
       client.POST('/auth/session/switch-org', { body: { orgId } })));
     assert.deepEqual(results.map(result => result.data.accessToken), ids);
-    assert.deepEqual(rotations, [{ path: refresh, method: 'POST', proof: 'old', body: '' }]);
+    assert.deepEqual(rotations, [{ path: refresh, method: 'POST', proof: 'old', sdk, body: '' }]);
     for (const orgId of ids) {
       const body = JSON.stringify({ orgId });
       assert.deepEqual(calls.filter(call => call.body === body), [
-        { path: switchOrg, method: 'POST', proof: 'old', body },
-        { path: switchOrg, method: 'POST', proof: 'new', body },
+        { path: switchOrg, method: 'POST', proof: 'old', sdk, body },
+        { path: switchOrg, method: 'POST', proof: 'new', sdk, body },
       ]);
     }
   });
@@ -148,20 +152,112 @@ test('step-up on replay emits once and preserves both JSON and non-JSON error bo
   assert.equal(prompts, 1);
 });
 
+test('per-call fetch receives only package identifiers, not caller-supplied SDK metadata', async t => {
+  const calls = [];
+  await serve(t, request => {
+    calls.push(request.sdk);
+    return [200, { id: 'user' }];
+  });
+  const options = { baseUrl: root, tenant: 'acme' };
+  assert.throws(() => createKlockClient({ ...options, sdkAdapter: 'react/0.1.0; user@example.test' }),
+    TypeError);
+  const client = createKlockClient({ ...options, sdkAdapter: 'react/0.1.0' });
+  await client.GET('/auth/session/me', {
+    credentials: 'omit',
+    headers: { 'x-klock-sdk': 'user@example.test' },
+    fetch,
+  });
+  assert.deepEqual(calls, [`${sdk}; react/0.1.0`]);
+});
+
 test('a separate login host uses JSON proofs, never a page cookie or another tenant’s proof', async t => {
   const calls = [];
-  const origin = await serve(t, ({ path, proof }) => {
-    calls.push([path, proof]);
+  const origin = await serve(t, ({ path, proof, sdk }) => {
+    calls.push([path, proof, sdk]);
+    if (path === session) return denied;
     if (path === switchOrg && proof === 'signed-in') return denied;
     return [200, { accessToken: 'token', csrfToken: path === refresh ? 'rotated' : 'signed-in' }];
   });
   globalThis.location = new URL('https://app.example.test');
-  const client = createKlockClient({ baseUrl: origin + root, tenant: 'acme' });
+  const sdkAdapter = 'klock-ui/0.1.0';
+  const adapted = `${sdk}; ${sdkAdapter}`;
+  const client = createKlockClient({ baseUrl: origin + root, tenant: 'acme', sdkAdapter });
   await client.POST('/auth/signin', { body: { email: 'a@example.test', password: 'example' } });
   await client.POST('/auth/session/switch-org', { body: { orgId: 'org' } });
   await client.POST('/auth/mfa/challenge', { baseUrl: `${origin}/t/acme2` });
   assert.deepEqual(calls, [
-    [`${root}/auth/signin`, undefined], [switchOrg, 'signed-in'], [refresh, 'signed-in'],
-    [switchOrg, 'rotated'], ['/t/acme2/auth/mfa/challenge', undefined],
+    [session, undefined, adapted], [`${root}/auth/signin`, undefined, adapted],
+    [switchOrg, 'signed-in', adapted], [refresh, 'signed-in', adapted],
+    [switchOrg, 'rotated', adapted], ['/t/acme2/auth/mfa/challenge', undefined, adapted],
   ]);
+});
+
+test('a cross-origin session read restores the proof for the next mutation', async t => {
+  const calls = [];
+  const origin = await serve(t, ({ path, proof }) => {
+    calls.push([path, proof]);
+    return path === session
+      ? [200, { id: 'user' }, { 'X-CSRF-Token': 'restored' }]
+      : [200, { accessToken: 'token' }];
+  });
+  // Same host, different origin. The page cookie must not replace the API proof.
+  globalThis.location = new URL(`http://127.0.0.1${root}/users`);
+  const client = createKlockClient({ baseUrl: origin + root, tenant: 'acme' });
+  assert.equal((await client.GET('/auth/session/me')).data.id, 'user');
+  await client.POST('/auth/session/switch-org', { body: { orgId: 'org' } });
+  assert.deepEqual(calls, [[session, undefined], [switchOrg, 'restored']]);
+});
+
+test('concurrent post-reload mutations discover a proof once, ignoring unrelated or failed reads', async t => {
+  const calls = [];
+  const system = `${root}/api/v1/system/config`;
+  const untrustedHeader = { 'X-CSRF-Token': 'untrusted' };
+  const sessionReplies = [
+    [200, { id: 'user' }, untrustedHeader], // Explicitly omitted cookies.
+    [403, { code: 'forbidden' }, untrustedHeader],
+    [302, {}, { Location: system }],
+    [200, { id: 'user' }, { 'X-CSRF-Token': 'restored' }],
+  ];
+  const origin = await serve(t, ({ path, proof }) => {
+    calls.push([path, proof]);
+    if (path === session) return sessionReplies.shift() ?? [500, {}];
+    if (path === system) return [200, {}, untrustedHeader];
+    return [200, { accessToken: 'token' }];
+  });
+  globalThis.location = new URL('https://app.example.test');
+  const client = createKlockClient({ baseUrl: origin + root, tenant: 'acme' });
+  await client.GET('/api/v1/system/config');
+  await client.GET('/auth/session/me', { credentials: 'omit' });
+  await client.GET('/auth/session/me');
+  await client.GET('/auth/session/me');
+  await Promise.all([1, 2].map(orgId =>
+    client.POST('/auth/session/switch-org', { body: { orgId: String(orgId) } })));
+  assert.deepEqual(calls, [
+    [system, undefined], [session, undefined], [session, undefined], [session, undefined],
+    [system, undefined], [session, undefined], [switchOrg, 'restored'], [switchOrg, 'restored'],
+  ]);
+});
+
+test('same-origin overrides and redirects cannot send a proof outside the configured API root', async t => {
+  const calls = [];
+  const outside = '/t/acme2/auth/session/switch-org';
+  const nested = `${root}/proxy`;
+  const origin = await serve(t, ({ path, proof, body }) => {
+    calls.push([path, proof]);
+    if (path === switchOrg && JSON.parse(body).orgId === 'redirect') {
+      return [307, {}, { Location: outside }];
+    }
+    return [200, { accessToken: 'token' }];
+  });
+  const client = createKlockClient({ baseUrl: root, tenant: 'acme' });
+  await client.POST('/auth/session/switch-org', {
+    baseUrl: `${origin}${root}/`, body: { orgId: 'org' },
+  });
+  await client.POST('/auth/session/switch-org', {
+    baseUrl: origin + nested, body: { orgId: 'org' },
+  });
+  const { response } = await client.POST('/auth/session/switch-org', { body: { orgId: 'redirect' } });
+  assert.equal(response.status, 307);
+  assert.equal(response.headers.get('Location'), outside);
+  assert.deepEqual(calls, [[switchOrg, 'old'], [`${nested}/auth/session/switch-org`, undefined], [switchOrg, 'old']]);
 });
