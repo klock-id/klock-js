@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { text } from 'node:stream/consumers';
 import test from 'node:test';
-import { createKlockClient } from '@klock/js';
+import { createKlockClient } from '@klock-id/js';
 import pkg from '../package.json' with { type: 'json' };
 
 const sdk = `klock-js/${pkg.version}`;
