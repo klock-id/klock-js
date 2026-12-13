@@ -1,0 +1,33 @@
+[changelog]
+header = "# Changelog\n\n"
+body = """
+{% if version %}## {{ version }}{% else %}## Unreleased{% endif %}
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group }}
+{% for commit in commits %}
+- {{ commit.message | upper_first }}{% if commit.breaking %} **(BREAKING CHANGE)**{% endif %} ([`{{ commit.id | truncate(length=7) }}`](https://github.com/klock-id/klock-js/commit/{{ commit.id }}))
+{% endfor %}
+{% endfor %}
+{% if version and previous %}[Full Changelog](https://github.com/klock-id/klock-js/compare/{{ previous.version }}...{{ version }}){% endif %}
+"""
+trim = true
+
+[git]
+conventional_commits = true
+filter_unconventional = false
+split_commits = false
+tag_pattern = "v[0-9].*"
+sort_commits = "oldest"
+commit_parsers = [
+  { body = "(?s).*BREAKING CHANGE:.*", group = "Breaking Changes" },
+  { message = "^[a-z]+(\\([^)]*\\))?!:", group = "Breaking Changes" },
+  { message = "^(sec|security)(\\([^)]*\\))?:", group = "Security" },
+  { message = "^feat(\\([^)]*\\))?:", group = "Features" },
+  { message = "^fix(\\([^)]*\\))?:", group = "Bug Fixes" },
+  { message = "^perf(\\([^)]*\\))?:", group = "Performance" },
+  { message = "^docs(\\([^)]*\\))?:", group = "Documentation" },
+  { message = "^refactor(\\([^)]*\\))?:", group = "Refactoring" },
+  { message = "^(build|ci|chore|test|style|revert)(\\([^)]*\\))?:", skip = true },
+  { message = "^Merge ", skip = true },
+  { message = ".*", group = "Other Changes" },
+]
