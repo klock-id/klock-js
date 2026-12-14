@@ -2,19 +2,31 @@
   "name": "@klock-id/js",
   "version": "0.1.1",
   "type": "module",
-  "packageManager": "pnpm@11.5.1",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "packageManager": "pnpm@10.32.1",
   "sideEffects": false,
   "files": ["dist"],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     }
   },
   "types": "./dist/index.d.ts",
   "scripts": {
     "generate": "openapi-typescript ../klock-core/api/openapi.yaml -o src/api/schema.d.ts",
-    "build": "tsc && mkdir -p dist/api && cp src/api/schema.d.ts dist/api/",
+    "typecheck": "tsc --noEmit",
+    "build": "tsup && mkdir -p dist/api && cp src/api/schema.d.ts dist/api/",
     "prepack": "pnpm run build",
     "test": "node --test"
   },
@@ -23,6 +35,7 @@
   },
   "devDependencies": {
     "openapi-typescript": "^7.10.1",
+    "tsup": "8.5.1",
     "typescript": "^5.9.3"
   }
 }
