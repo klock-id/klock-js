@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { text } from 'node:stream/consumers';
 import test from 'node:test';
@@ -12,6 +13,15 @@ const session = `${root}/auth/session/me`;
 const refresh = `${root}/auth/session/refresh`;
 const switchOrg = `${root}/auth/session/switch-org`;
 const denied = [401, { code: 'session_expired' }];
+const require = createRequire(import.meta.url);
+
+function deferred() {
+  let resolve;
+  const promise = new Promise(resolvePromise => {
+    resolve = resolvePromise;
+  });
+  return { promise, resolve };
+}
 
 // Use native fetch over loopback so bodies really are consumed, signals abort
 // requests, and the client has to preserve the original response for parsing.
@@ -42,10 +52,14 @@ async function serve(t, handle) {
   return origin;
 }
 
+test('CommonJS export exposes the client facade', () => {
+  assert.equal(typeof require('@klock-id/js').createKlockClient, 'function');
+});
+
 test('concurrent mutations and a late 401 share rotation and replay their own bodies with the new proof',
   { timeout: 5000 }, async t => {
-    const arrived = Promise.withResolvers();
-    const replayed = Promise.withResolvers();
+    const arrived = deferred();
+    const replayed = deferred();
     const rotations = [];
     const calls = [];
     const ids = ['first', 'second', 'late'];
@@ -82,8 +96,8 @@ test('concurrent mutations and a late 401 share rotation and replay their own bo
 
 test('aborting the first caller does not abort rotation or send a queued caller with stale cookies',
   { timeout: 5000 }, async t => {
-    const started = Promise.withResolvers();
-    const proceed = Promise.withResolvers();
+    const started = deferred();
+    const proceed = deferred();
     let ready = false;
     let reads = 0;
     await serve(t, async ({ path }) => {
