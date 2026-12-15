@@ -934,6 +934,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/brokers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Identity providers offered on the hosted sign-in page */
+        get: operations["listAuthBrokers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/broker/{provider}/start": {
         parameters: {
             query?: never;
@@ -1401,6 +1418,13 @@ export interface components {
             expiresAt?: string;
             /** Format: date-time */
             revokedAt?: string;
+        };
+        AuthBrokers: {
+            brokers: components["schemas"]["AuthBroker"][];
+        };
+        AuthBroker: {
+            slug: string;
+            name: string;
         };
         Broker: {
             slug: string;
@@ -3129,9 +3153,33 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    beginBroker: {
+    listAuthBrokers: {
         parameters: {
             query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active brokers ordered by display name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthBrokers"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    beginBroker: {
+        parameters: {
+            query?: {
+                /** @description Absolute URL the browser returns to after the provider completes sign-in */
+                return_to?: string;
+            };
             header?: never;
             path: {
                 provider: components["parameters"]["Provider"];
@@ -3187,6 +3235,13 @@ export interface operations {
         responses: {
             200: components["responses"]["SignedIn"];
             202: components["responses"]["SecondFactor"];
+            /** @description Authenticated and redirected to the flow's return_to */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             default: components["responses"]["Error"];
         };
     };
