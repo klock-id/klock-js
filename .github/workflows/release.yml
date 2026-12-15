@@ -20,6 +20,8 @@ jobs:
     permissions:
       contents: write
       id-token: write
+      # git-cliff links (#N) commit references through the pulls API.
+      pull-requests: read
     env:
       INPUT_TAG: ${{ inputs.tag }}
       REF_NAME: ${{ github.ref_name }}
