@@ -36,6 +36,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/v1/tenants/{id}/api-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createTenantApiKeys"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/v1/tenants/{id}": {
         parameters: {
             query?: never;
@@ -80,6 +98,23 @@ export interface paths {
         get: operations["listUsers"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import up to 500 users in one tenant-scoped batch */
+        post: operations["importUsers"];
         delete?: never;
         options?: never;
         head?: never;
@@ -731,6 +766,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/link/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Attach a pending broker identity after signing in with an existing credential */
+        post: operations["confirmLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/identities/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["Provider"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unlink a secondary sign-in identity */
+        delete: operations["deleteIdentity"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/mfa/email-otp/enroll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enable email OTP as a second factor */
+        post: operations["enrollEmailOtp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/mfa/email-otp/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Disable the email OTP factor */
+        post: operations["disableEmailOtp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/mfa/email-otp/challenge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Email a six-digit step-up code */
+        post: operations["challengeEmailOtp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/mfa/email-otp/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete step-up with the emailed code */
+        post: operations["verifyEmailOtp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/passkeys/register/begin": {
         parameters: {
             query?: never;
@@ -1166,6 +1305,25 @@ export interface components {
             };
             roleIds: string[];
         };
+        UserImportItem: {
+            /** @description Invalid addresses surface as per-item errors */
+            email: string;
+            email_verified?: boolean;
+            public_metadata?: Record<string, never>;
+            private_metadata?: Record<string, never>;
+            /** @description PHC or modular hash stored as-is */
+            password_hash?: string;
+            /** @description Base32 TOTP secret encrypted at rest */
+            totp_secret?: string;
+        };
+        UserImportResult: {
+            results: {
+                email: string;
+                /** @enum {string} */
+                status: "created" | "skipped_existing" | "error";
+                message?: string;
+            }[];
+        };
         UserPatch: {
             publicMetadata?: {
                 [key: string]: unknown;
@@ -1276,6 +1434,10 @@ export interface components {
             botProvider: string;
             siteKey: string;
             botSecret?: string;
+            autoLinkVerifiedEmails?: boolean;
+            preTokenWebhookUrl?: string;
+            preTokenWebhookSecret?: string;
+            preTokenWebhookFailOpen?: boolean;
         };
         AuditPage: {
             items: components["schemas"]["AuditEntry"][];
@@ -1344,6 +1506,8 @@ export interface components {
             code: string;
             message: string;
             trace_id: string;
+            /** @description Signed short-lived token attaching a pending broker identity */
+            linkToken?: string;
         };
     };
     responses: {
@@ -1375,6 +1539,8 @@ export interface components {
             content: {
                 "application/json": {
                     mfaTicket: string;
+                    /** @description Enrolled step-up methods for this account */
+                    methods?: string[];
                 };
             };
         };
@@ -1530,6 +1696,37 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    createTenantApiKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    scopes: "klock.admin"[];
+                    secret: string;
+                };
+            };
+        };
+        responses: {
+            /** @description One-time API key secret */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Secret"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     deleteTenant: {
         parameters: {
             query?: never;
@@ -1616,6 +1813,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminUser"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    importUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    users: components["schemas"]["UserImportItem"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Per-item import outcome */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserImportResult"];
                 };
             };
             default: components["responses"]["Error"];
@@ -2716,6 +2940,128 @@ export interface operations {
             content: {
                 "application/json": {
                     mfaTicket: string;
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["SignedIn"];
+            default: components["responses"]["Error"];
+        };
+    };
+    confirmLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    linkToken: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Identity linked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["Provider"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Identity unlinked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    enrollEmailOtp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Email OTP factor enabled */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    disableEmailOtp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Email OTP factor disabled */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    challengeEmailOtp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Code sent */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    verifyEmailOtp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
                     code: string;
                 };
             };
