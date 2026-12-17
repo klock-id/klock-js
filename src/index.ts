@@ -8,7 +8,12 @@ export type CurrentSession = components['schemas']['CurrentSession'];
 export type KlockOptions = {
   /** Tenant-scoped API root, e.g. /t/default or https://login.example.com. */
   baseUrl: string;
-  tenant: string;
+  /**
+   * Tenant identifier used for the CSRF cookie prefix. Optional when baseUrl
+   * is path-scoped as /t/<tenant>; required for custom-domain roots without a
+   * tenant path segment.
+   */
+  tenant?: string;
   /** Fixed package identifier of the Klock adapter constructing this client. */
   sdkAdapter?: `${'react' | 'klock-ui'}/${number}.${number}.${number}`;
   onStepUpRequired?: () => void;
@@ -47,6 +52,16 @@ async function inspectJSON(response: Response) {
   }
 }
 
+function tenantFromBaseUrl(endpoint: URL): string | undefined {
+  const match = endpoint.pathname.match(/^\/t\/([^/]+)\/?$/);
+  if (!match) return undefined;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return undefined;
+  }
+}
+
 export function createKlockClient({ baseUrl, tenant, sdkAdapter, onStepUpRequired }: KlockOptions): KlockClient {
   if (sdkAdapter !== undefined &&
       (typeof sdkAdapter !== 'string' || !/^(?:react|klock-ui)\/\d+\.\d+\.\d+$/.test(sdkAdapter))) {
@@ -56,8 +71,16 @@ export function createKlockClient({ baseUrl, tenant, sdkAdapter, onStepUpRequire
   const endpoint = new URL(baseUrl, globalThis.location?.href);
   if (/[?#]/.test(endpoint.href)) throw new TypeError('Expected an API root without a query or fragment');
   const base = endpoint.href.replace(/\/+$/, '');
+  const derivedTenant = tenantFromBaseUrl(endpoint);
+  if (tenant !== undefined && derivedTenant !== undefined && tenant !== derivedTenant) {
+    throw new TypeError('Expected tenant to match the baseUrl /t/<tenant> path segment');
+  }
+  const resolvedTenant = tenant ?? derivedTenant;
+  if (!resolvedTenant) {
+    throw new TypeError('Expected tenant or a baseUrl under /t/<tenant>');
+  }
   const sameOrigin = !globalThis.location || endpoint.origin === location.origin;
-  const prefix = `__Host-klk_csrf_${tenant}=`;
+  const prefix = `__Host-klk_csrf_${resolvedTenant}=`;
   let remoteProof: string | undefined;
   let restoring: Promise<void> | undefined;
 
