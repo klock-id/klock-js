@@ -139,6 +139,19 @@ test('failed refresh preserves the original error; subsequent batches recover an
   assert.deepEqual({ rotations, reads }, { rotations: 2, reads: 3 });
 });
 
+test('derives tenant from a path-scoped baseUrl and rejects missing or conflicting tenants', async t => {
+  const calls = [];
+  const origin = await serve(t, ({ path, proof }) => {
+    calls.push([path, proof]);
+    return [200, { accessToken: 'token' }];
+  });
+  const client = createKlockClient({ baseUrl: origin + root });
+  await client.POST('/auth/session/switch-org', { body: { orgId: 'org' } });
+  assert.deepEqual(calls, [[switchOrg, 'old']]);
+  assert.throws(() => createKlockClient({ baseUrl: origin }), /tenant/);
+  assert.throws(() => createKlockClient({ baseUrl: origin + root, tenant: 'other' }), /match/);
+});
+
 test('bad login proofs, explicit credentials and direct refresh failures do not cause cookie retries', async t => {
   const paths = [];
   await serve(t, ({ path }) => {
