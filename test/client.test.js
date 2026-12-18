@@ -167,6 +167,32 @@ test('bad login proofs, explicit credentials and direct refresh failures do not 
   assert.deepEqual(paths, [...publicPaths, '/auth/session/me', '/auth/session/me'].map(path => root + path));
 });
 
+test('admin SCIM routes are typed and reuse authenticated refresh handling', async t => {
+  const calls = [];
+  let rotated = false;
+  await serve(t, ({ path, method, proof, body }) => {
+    calls.push({ path, method, proof, body });
+    if (path === refresh) {
+      rotated = true;
+      document.cookie = '__Host-klk_csrf_acme=new';
+      return [200, { accessToken: 'rotated', csrfToken: 'new' }];
+    }
+    if (!rotated) return denied;
+    return [201, { secret: 'klk_scim_once', token: { id: 'token-1', name: 'Okta', prefix: 'klk_scim' } }];
+  });
+  const client = createKlockClient({ baseUrl: root, tenant: 'acme' });
+  const created = await client.POST('/api/v1/admin/scim/tokens', {
+    body: { name: 'Okta' },
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.data.secret, 'klk_scim_once');
+  assert.deepEqual(calls, [
+    { path: '/t/acme/api/v1/admin/scim/tokens', method: 'POST', proof: 'old', body: '{"name":"Okta"}' },
+    { path: refresh, method: 'POST', proof: 'old', body: '' },
+    { path: '/t/acme/api/v1/admin/scim/tokens', method: 'POST', proof: 'new', body: '{"name":"Okta"}' },
+  ]);
+});
+
 test('step-up on replay emits once and preserves both JSON and non-JSON error bodies', async t => {
   const replies = [denied, [200, { accessToken: 'new' }], [403, { code: 'step_up_required' }],
     [403, { code: 'forbidden' }], [403, 'proxy denial']];

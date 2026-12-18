@@ -72,6 +72,23 @@ export interface paths {
         patch: operations["updateTenant"];
         trace?: never;
     };
+    "/internal/v1/tenants/{id}/users/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import users into one tenant through the control plane */
+        post: operations["importTenantUsers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/tenants": {
         parameters: {
             query?: never;
@@ -435,6 +452,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/scim/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listScimTokens"];
+        put?: never;
+        post: operations["createScimToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/scim/tokens/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revokeScimToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/scim/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listScimGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/scim/groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateScimGroupMapping"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/brokers": {
         parameters: {
             query?: never;
@@ -515,6 +600,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["rotateWebhookSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getFeatures"];
+        put: operations["updateFeatures"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -730,6 +831,40 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["verifyPasswordless"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/passwordless/sms/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a phone one-time password */
+        post: operations["startSmsPasswordless"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/passwordless/sms/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete phone OTP sign-in */
+        post: operations["verifySmsPasswordless"];
         delete?: never;
         options?: never;
         head?: never;
@@ -995,6 +1130,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/account/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Link a secondary identity after recent authentication */
+        post: operations["linkAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/account/link/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["Provider"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unlink a secondary identity after recent authentication */
+        delete: operations["unlinkAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/mfa/email-otp/enroll": {
         parameters: {
             query?: never;
@@ -1138,6 +1309,23 @@ export interface paths {
         get: operations["listAuthBrokers"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve an email domain to its configured SSO provider */
+        post: operations["discoverSso"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1574,7 +1762,12 @@ export interface components {
             authTime: string;
             current: boolean;
         };
+        UserImportRequest: {
+            users: components["schemas"]["UserImportItem"][];
+        };
         UserImportItem: {
+            /** @description Stable external identity-provider user ID */
+            external_id?: string;
             /** @description Invalid addresses surface as per-item errors */
             email: string;
             email_verified?: boolean;
@@ -1582,8 +1775,12 @@ export interface components {
             private_metadata?: Record<string, never>;
             /** @description PHC or modular hash stored as-is */
             password_hash?: string;
+            /** @enum {string} */
+            password_algorithm?: "argon2id" | "bcrypt" | "scrypt" | "pbkdf2";
             /** @description Base32 TOTP secret encrypted at rest */
             totp_secret?: string;
+            /** @description Tenant role names to assign */
+            roles?: string[];
         };
         UserImportResult: {
             results: {
@@ -1650,6 +1847,58 @@ export interface components {
         Secret: {
             secret: string;
         };
+        ScimToken: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            prefix: string;
+            /** Format: uuid */
+            organizationId?: string;
+            /** Format: uuid */
+            roleId?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: date-time */
+            revokedAt?: string;
+        };
+        ScimTokenInput: {
+            name: string;
+            /** Format: uuid */
+            organizationId?: string;
+            /** Format: uuid */
+            roleId?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        ScimTokenSecret: {
+            secret: string;
+            token: components["schemas"]["ScimToken"];
+        };
+        ScimGroup: {
+            /** Format: uuid */
+            id: string;
+            externalId?: string;
+            displayName: string;
+            /** Format: uuid */
+            organizationId?: string;
+            /** Format: uuid */
+            roleId?: string;
+            memberCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        ScimGroupMappingInput: {
+            /** Format: uuid */
+            organizationId?: string;
+            /** Format: uuid */
+            roleId?: string;
+        };
         AdminClient: components["schemas"]["ClientInput"] & {
             /** Format: uuid */
             id: string;
@@ -1680,6 +1929,14 @@ export interface components {
             slug: string;
             name: string;
         };
+        SsoDiscovery: {
+            matched: boolean;
+            provider?: string;
+            slug?: string;
+            name?: string;
+            protocol?: string;
+            startUrl?: string;
+        };
         Broker: {
             slug: string;
             /** @enum {string} */
@@ -1693,6 +1950,8 @@ export interface components {
             userInfoUrl?: string;
             scopes?: string[];
             idpMetadataXml?: string;
+            /** @description Verified email domains routed to this broker for Home Realm Discovery */
+            emailDomains?: string[];
         };
         AdminWebhook: components["schemas"]["WebhookInput"] & {
             /** Format: uuid */
@@ -1704,6 +1963,11 @@ export interface components {
             status: "active" | "disabled";
             eventTypes: string[];
         };
+        TenantFeatures: {
+            features: {
+                [key: string]: boolean;
+            };
+        };
         SecurityPolicy: {
             blockBreachedPasswords: boolean;
             maxConcurrentSessions: number;
@@ -1713,6 +1977,18 @@ export interface components {
             siteKey: string;
             botSecret?: string;
             autoLinkVerifiedEmails?: boolean;
+            /**
+             * @description Per-tenant MFA enforcement policy
+             * @default optional
+             * @enum {string}
+             */
+            mfaPolicy: "optional" | "required_all" | "required_non_sso";
+            smsOtpEnabled?: boolean;
+            failedLoginLimit?: number;
+            failedLoginWindowSeconds?: number;
+            lockoutSeconds?: number;
+            credentialIpRateLimit?: number;
+            credentialIpRateWindowSeconds?: number;
             preTokenWebhookUrl?: string;
             preTokenWebhookSecret?: string;
             preTokenWebhookFailOpen?: boolean;
@@ -1779,6 +2055,7 @@ export interface components {
         };
         HealthStatus: {
             status: string;
+            version?: string;
         };
         ErrorResponse: {
             code: string;
@@ -2040,6 +2317,7 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     status?: "active" | "suspended";
+                    name?: string;
                     slug?: string;
                     issuerUrl?: string;
                 };
@@ -2052,6 +2330,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    importTenantUsers: {
+        parameters: {
+            query?: {
+                dry_run?: boolean;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Per-item import outcome */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserImportResult"];
+                };
             };
             default: components["responses"]["Error"];
         };
@@ -2100,16 +2407,16 @@ export interface operations {
     };
     importUsers: {
         parameters: {
-            query?: never;
+            query?: {
+                dry_run?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": {
-                    users: components["schemas"]["UserImportItem"][];
-                };
+                "application/json": components["schemas"]["UserImportRequest"];
             };
         };
         responses: {
@@ -2784,6 +3091,119 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    listScimTokens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SCIM bearer tokens without their secrets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScimToken"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createScimToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScimTokenInput"];
+            };
+        };
+        responses: {
+            /** @description SCIM bearer token shown only once */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScimTokenSecret"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    revokeScimToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SCIM token revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listScimGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SCIM groups with their organization and role mappings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScimGroup"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateScimGroupMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScimGroupMappingInput"];
+            };
+        };
+        responses: {
+            /** @description SCIM group mapping updated */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listBrokers: {
         parameters: {
             query?: never;
@@ -2962,6 +3382,50 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Secret"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feature flags saved in the tenant configuration */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantFeatures"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantFeatures"];
+            };
+        };
+        responses: {
+            /** @description Feature flags saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };
@@ -3272,6 +3736,59 @@ export interface operations {
         };
     };
     verifyPasswordless: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    challengeId: string;
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["SignedIn"];
+            202: components["responses"]["SecondFactor"];
+            default: components["responses"]["Error"];
+        };
+    };
+    startSmsPasswordless: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description E.164 phone number */
+                    phone: string;
+                };
+            };
+        };
+        responses: {
+            /** @description SMS challenge requested */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        challengeId: string;
+                    };
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    verifySmsPasswordless: {
         parameters: {
             query?: never;
             header?: never;
@@ -3615,6 +4132,59 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    linkAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Signed pending broker link ticket */
+                    linkToken?: string;
+                    provider?: string;
+                    providerSub?: string;
+                    email?: string;
+                    emailVerified?: boolean;
+                    name?: string;
+                    groups?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Identity linked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    unlinkAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["Provider"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Identity unlinked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     enrollEmailOtp: {
         parameters: {
             query?: never;
@@ -3765,6 +4335,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuthBrokers"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    discoverSso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: components["requestBodies"]["Email"];
+        responses: {
+            /** @description Matching SSO provider, if the email domain is mapped */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoDiscovery"];
                 };
             };
             default: components["responses"]["Error"];
