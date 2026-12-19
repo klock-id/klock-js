@@ -4,6 +4,40 @@
  */
 
 export interface paths {
+    "/api/v1/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detect first-run setup on the standalone OSS default tenant */
+        get: operations["getSetupStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/setup/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create the first OSS administrator with the server setup code */
+        post: operations["completeSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/session/me": {
         parameters: {
             query?: never;
@@ -1215,6 +1249,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/account/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update the authenticated user's display name or HTTPS avatar URL */
+        patch: operations["updateProfile"];
+        trace?: never;
+    };
     "/auth/account/link": {
         parameters: {
             query?: never;
@@ -1803,6 +1854,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             email: string;
+            name?: string;
+            picture?: string;
             tenant: string;
             roles: string[];
             permissions: string[];
@@ -1811,6 +1864,14 @@ export interface components {
             amr: string[];
             /** Format: uuid */
             orgId?: string;
+        };
+        UpdateProfileRequest: {
+            name?: string;
+            picture?: string;
+        };
+        UserProfile: {
+            name?: string;
+            picture?: string;
         };
         AdminUser: {
             /** Format: uuid */
@@ -1995,7 +2056,24 @@ export interface components {
             grantTypes: string[];
             redirectUris: string[];
             scopes: string[];
+            /**
+             * @description Require PKCE S256 for authorization code flows. Public clients always require PKCE.
+             * @default true
+             */
+            requirePkce: boolean;
+            /**
+             * @description Exact URIs allowed for RP-Initiated Logout redirects.
+             * @default []
+             */
+            postLogoutRedirectUris: string[];
+            tokenEndpointAuthMethod?: components["schemas"]["TokenEndpointAuthMethod"];
         };
+        /**
+         * @description Client authentication method accepted at the token endpoint.
+         * @default client_secret_basic
+         * @enum {string}
+         */
+        TokenEndpointAuthMethod: "none" | "client_secret_basic" | "client_secret_post" | "client_secret_both";
         AdminAPIKey: {
             /** Format: uuid */
             id: string;
@@ -2338,6 +2416,58 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getSetupStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether the initial administrator still needs to be configured */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        required: boolean;
+                    };
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    completeSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    setupCode: string;
+                    /** Format: email */
+                    email: string;
+                    /** Format: password */
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Administrator created and setup code consumed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getSession: {
         parameters: {
             query?: never;
@@ -4425,6 +4555,33 @@ export interface operations {
                 };
                 content?: never;
             };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated user profile fields */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserProfile"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
             default: components["responses"]["Error"];
         };
     };
