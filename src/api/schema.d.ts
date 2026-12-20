@@ -156,6 +156,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search and filter tenant users with server-side pagination */
+        get: operations["listDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users/import": {
         parameters: {
             query?: never;
@@ -189,6 +206,24 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["updateUser"];
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        get: operations["getUserDetails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/admin/users/{id}/mfa/reset": {
@@ -521,6 +556,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/scim/tokens/{id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["checkScimToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/scim/tokens/{id}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rotateScimToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/scim/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getScimStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/scim/groups": {
         parameters: {
             query?: never;
@@ -549,6 +636,23 @@ export interface paths {
         get?: never;
         put: operations["updateScimGroupMapping"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/domain-verifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create or check a DNS TXT ownership proof for an email domain */
+        post: operations["verifyEmailDomain"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1895,6 +1999,36 @@ export interface components {
                 [key: string]: unknown;
             };
             roleIds: string[];
+            mfaEnrolled?: boolean;
+            mfaMethods?: string[];
+            organizationIds?: string[];
+            /** Format: date-time */
+            lastSignInAt?: string;
+            externalId?: string;
+        };
+        AdminDirectory: {
+            users: components["schemas"]["AdminUser"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        UserOrganization: {
+            /** Format: uuid */
+            orgId: string;
+            orgName: string;
+            orgSlug: string;
+            /** Format: uuid */
+            roleId: string;
+            roleName: string;
+            source: string;
+        };
+        AdminUserDetail: {
+            user: components["schemas"]["AdminUser"];
+            roles: components["schemas"]["AdminRole"][];
+            organizations: components["schemas"]["UserOrganization"][];
+            sessions: components["schemas"]["AdminSession"][];
+            passkeys: components["schemas"]["Passkey"][];
+            activity: components["schemas"]["AuditEntry"][];
         };
         Passkey: {
             /** Format: uuid */
@@ -2049,6 +2183,23 @@ export interface components {
             secret: string;
             token: components["schemas"]["ScimToken"];
         };
+        ScimTokenCheck: {
+            valid: boolean;
+            reason?: string;
+            token?: components["schemas"]["ScimToken"];
+        };
+        ScimStats: {
+            activeTokens: number;
+            revokedTokens: number;
+            groups: number;
+            members: number;
+            provisionedUsers: number;
+            deactivatedUsers: number;
+            /** Format: date-time */
+            lastUsedAt?: string;
+            /** Format: date-time */
+            lastSyncAt?: string;
+        };
         ScimGroup: {
             /** Format: uuid */
             id: string;
@@ -2140,6 +2291,22 @@ export interface components {
             idpMetadataXml?: string;
             /** @description Verified email domains routed to this broker for Home Realm Discovery */
             emailDomains?: string[];
+            enabled?: boolean;
+            /** Format: uuid */
+            organizationId?: string;
+        };
+        DomainVerificationInput: {
+            domain: string;
+            brokerSlug?: string;
+        };
+        DomainVerification: {
+            domain: string;
+            txtName: string;
+            txtValue: string;
+            verified: boolean;
+            /** Format: date-time */
+            verifiedAt?: string;
+            brokerSlug?: string;
         };
         AdminWebhook: components["schemas"]["WebhookInput"] & {
             /** Format: uuid */
@@ -2741,6 +2908,35 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    listDirectory: {
+        parameters: {
+            query?: {
+                search?: string;
+                status?: string;
+                roleId?: string;
+                organizationId?: string;
+                mfa?: "enrolled" | "not_enrolled";
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Filtered tenant user directory */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDirectory"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     importUsers: {
         parameters: {
             query?: {
@@ -2833,6 +3029,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getUserDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description User profile, roles, organizations, sessions, passkeys and recent activity */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserDetail"];
+                };
             };
             default: components["responses"]["Error"];
         };
@@ -3494,6 +3713,73 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    checkScimToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SCIM token validity */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScimTokenCheck"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    rotateScimToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rotated SCIM bearer token shown only once */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScimTokenSecret"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getScimStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SCIM provisioning status and usage counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScimStats"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listScimGroups: {
         parameters: {
             query?: never;
@@ -3536,6 +3822,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    verifyEmailDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DomainVerificationInput"];
+            };
+        };
+        responses: {
+            /** @description Domain verification instructions and current status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainVerification"];
+                };
             };
             default: components["responses"]["Error"];
         };
