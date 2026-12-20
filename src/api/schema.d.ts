@@ -1475,6 +1475,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/passkeys/ceremony": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Perform the browser part of WebAuthn on the issuer origin for a trusted application */
+        get: operations["passkeyCeremony"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/passkeys/register/begin": {
         parameters: {
             query?: never;
@@ -1971,6 +1988,11 @@ export interface components {
             amr: string[];
             /** Format: uuid */
             orgId?: string;
+            emailVerified?: boolean;
+            /** @description Verified factors and registered passkeys */
+            mfaMethods?: string[];
+            /** @description Linked external provider identifiers */
+            linkedProviders?: string[];
         };
         UpdateProfileRequest: {
             name?: string;
@@ -1999,6 +2021,8 @@ export interface components {
                 [key: string]: unknown;
             };
             roleIds: string[];
+            /** @description Effective tenant roles managed by a directory and not editable manually. */
+            managedRoleIds?: string[];
             mfaEnrolled?: boolean;
             mfaMethods?: string[];
             organizationIds?: string[];
@@ -2048,6 +2072,13 @@ export interface components {
             /** Format: date-time */
             authTime: string;
             current: boolean;
+            /** @description Approximate device label based on the sign-in browser */
+            device?: string;
+            /**
+             * Format: date-time
+             * @description Last token issuance in this session
+             */
+            lastActiveAt?: string;
         };
         UserImportRequest: {
             users: components["schemas"]["UserImportItem"][];
@@ -2116,6 +2147,8 @@ export interface components {
         AdminRole: components["schemas"]["RoleInput"] & {
             /** Format: uuid */
             id: string;
+            tenantAssignmentCount?: number;
+            organizationAssignmentCount?: number;
         };
         RoleInput: {
             name: string;
@@ -2137,6 +2170,7 @@ export interface components {
             userId: string;
             /** Format: uuid */
             roleId: string;
+            source?: string;
         };
         OrgInvite: {
             /** Format: uuid */
@@ -2205,6 +2239,11 @@ export interface components {
             id: string;
             externalId?: string;
             displayName: string;
+            /**
+             * Format: uuid
+             * @description Immutable provisioning scope independent of the current group mapping.
+             */
+            scopedOrganizationId?: string;
             /** Format: uuid */
             organizationId?: string;
             /** Format: uuid */
@@ -2262,6 +2301,10 @@ export interface components {
             revokedAt?: string;
         };
         AuthBrokers: {
+            /** @description Phone sign-in is enabled and a delivery provider is configured */
+            smsEnabled?: boolean;
+            /** @description Issuer-origin WebAuthn ceremony page for the trusted application */
+            passkeyUrl?: string;
             brokers: components["schemas"]["AuthBroker"][];
         };
         AuthBroker: {
@@ -2394,9 +2437,19 @@ export interface components {
                 [key: string]: boolean;
             };
         };
+        SigningKeyInfo: {
+            kid: string;
+            status: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
         SecurityPolicy: {
             blockBreachedPasswords: boolean;
             maxConcurrentSessions: number;
+            /** @description Current signing keys and recent rotation history, newest first */
+            readonly signingKeys?: components["schemas"]["SigningKeyInfo"][];
             selfSignup: boolean;
             allowedOrigins: string[];
             botProvider: string;
@@ -2512,7 +2565,7 @@ export interface components {
                 "application/json": components["schemas"]["SessionTokens"];
             };
         };
-        /** @description Complete authentication using a TOTP or recovery code */
+        /** @description Complete authentication with an authenticator, recovery code or email code */
         SecondFactor: {
             headers: {
                 [name: string]: unknown;
@@ -2520,7 +2573,7 @@ export interface components {
             content: {
                 "application/json": {
                     mfaTicket: string;
-                    /** @description Enrolled step-up methods for this account */
+                    /** @description Methods for this challenge */
                     methods?: string[];
                 };
             };
@@ -4614,6 +4667,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         url: string;
+                        /** @description Locally generated PNG data URI containing the same secret as url. Never log or cache it. */
+                        qrCode?: string;
                         backupCodes: string[];
                     };
                 };
@@ -5075,6 +5130,33 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    passkeyCeremony: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Browser window for creating or using a credential */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description No trusted application configured */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     beginPasskeyRegistration: {
         parameters: {
             query?: never;
@@ -5223,6 +5305,8 @@ export interface operations {
     brokerCallback: {
         parameters: {
             query?: {
+                /** @description One-time return to the initiating browser origin */
+                continuation?: string;
                 state?: string;
                 code?: string;
             };
@@ -5271,7 +5355,10 @@ export interface operations {
     };
     samlLogin: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Trusted application URL for browser handoff */
+                return_to?: string;
+            };
             header?: never;
             path: {
                 conn: components["parameters"]["Connection"];
@@ -5310,6 +5397,13 @@ export interface operations {
         responses: {
             200: components["responses"]["SignedIn"];
             202: components["responses"]["SecondFactor"];
+            /** @description Continue on the trusted application origin */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             default: components["responses"]["Error"];
         };
     };
@@ -5541,6 +5635,18 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["SignedIn"];
+            202: components["responses"]["SecondFactor"];
+            /** @description MFA enrollment required */
+            403: {
+                headers: {
+                    "X-Klock-Enrollment-Token"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            409: components["responses"]["Error"];
             default: components["responses"]["Error"];
         };
     };
