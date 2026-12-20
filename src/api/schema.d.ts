@@ -148,7 +148,8 @@ export interface paths {
         };
         get: operations["listUsers"];
         put?: never;
-        post?: never;
+        /** Create a tenant user directly */
+        post: operations["createUser"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1855,6 +1856,8 @@ export interface components {
             id: string;
             email: string;
             name?: string;
+            firstName?: string;
+            lastName?: string;
             picture?: string;
             tenant: string;
             roles: string[];
@@ -1867,10 +1870,14 @@ export interface components {
         };
         UpdateProfileRequest: {
             name?: string;
+            firstName?: string;
+            lastName?: string;
             picture?: string;
         };
         UserProfile: {
             name?: string;
+            firstName?: string;
+            lastName?: string;
             picture?: string;
         };
         AdminUser: {
@@ -1935,6 +1942,24 @@ export interface components {
                 status: "created" | "skipped_existing" | "error";
                 message?: string;
             }[];
+        };
+        CreateUserRequest: {
+            /** Format: email */
+            email: string;
+            /** @description Optional initial password hashed with Argon2id */
+            password?: string;
+            name?: string;
+            firstName?: string;
+            lastName?: string;
+            /** @default true */
+            emailVerified: boolean;
+            roleIds?: string[];
+            publicMetadata?: {
+                [key: string]: unknown;
+            };
+            privateMetadata?: {
+                [key: string]: unknown;
+            };
         };
         UserPatch: {
             publicMetadata?: {
@@ -2686,6 +2711,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminUser"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateUserRequest"];
+            };
+        };
+        responses: {
+            /** @description Created user */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUser"];
                 };
             };
             default: components["responses"]["Error"];
