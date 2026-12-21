@@ -743,6 +743,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/brokers/{brokerSlug}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brokerSlug: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Probe a configured identity provider endpoint or validate SAML metadata */
+        post: operations["testBroker"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/webhooks": {
         parameters: {
             query?: never;
@@ -954,6 +973,70 @@ export interface paths {
             cookie?: never;
         };
         get: operations["listAuditLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/security-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listSecurityAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/security-alerts/{id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["acknowledgeSecurityAlert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/security-alerts/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resolveSecurityAlert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAdminAnalytics"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2252,7 +2335,13 @@ export interface components {
             expiresAt: string;
         };
         Secret: {
+            /** Format: uuid */
+            id?: string;
             secret: string;
+        };
+        BrokerTestResult: {
+            ok: boolean;
+            message: string;
         };
         ScimToken: {
             /** Format: uuid */
@@ -2301,6 +2390,9 @@ export interface components {
             lastUsedAt?: string;
             /** Format: date-time */
             lastSyncAt?: string;
+            failedOperations?: number;
+            /** Format: date-time */
+            lastFailureAt?: string;
         };
         ScimGroup: {
             /** Format: uuid */
@@ -2537,6 +2629,8 @@ export interface components {
             errorSummary?: string;
             attemptCount: number;
             /** Format: date-time */
+            nextRetryAt?: string;
+            /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
@@ -2604,9 +2698,111 @@ export interface components {
             targetId?: string;
             traceId?: string;
             ipAddress?: string;
+            userAgent?: string;
             failureReason?: string;
+            /** Format: uuid */
+            organizationId?: string;
+            clientId?: string;
+            provider?: string;
+            authMethod?: string;
             metadata: {
                 [key: string]: unknown;
+            };
+        };
+        SecurityAlert: {
+            /** Format: uuid */
+            id: string;
+            alertType: string;
+            severity: string;
+            status: string;
+            title: string;
+            summary?: string;
+            /** Format: uuid */
+            eventId?: string;
+            /** Format: uuid */
+            actorId?: string;
+            resourceType?: string;
+            resourceId?: string;
+            metadata?: {
+                [key: string]: unknown;
+            };
+            /** Format: uuid */
+            acknowledgedBy?: string;
+            /** Format: date-time */
+            acknowledgedAt?: string;
+            /** Format: uuid */
+            resolvedBy?: string;
+            /** Format: date-time */
+            resolvedAt?: string;
+            acknowledgmentNote?: string;
+            resolutionNote?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        SecurityAlertPage: {
+            items: components["schemas"]["SecurityAlert"][];
+            nextCursor?: string;
+            counts?: {
+                [key: string]: number;
+            };
+        };
+        SecurityAlertResolution: {
+            note?: string;
+        };
+        AdminAnalyticsSummary: {
+            signinsSucceeded?: number;
+            signinsFailed?: number;
+            successRate?: number;
+            uniqueActiveUsers?: number;
+            mfaAdoption?: number;
+            ssoAttempts?: number;
+            ssoSuccessRate?: number;
+            mfaChallenges?: number;
+            mfaEnrollments?: number;
+            theftDetected?: number;
+            scimFailures?: number;
+            totalEvents?: number;
+        };
+        AdminAnalyticsDay: {
+            date: string;
+            signinsSucceeded?: number;
+            signinsFailed?: number;
+            mfaChallenges?: number;
+            mfaEnrollments?: number;
+            theftDetected?: number;
+            scimFailures?: number;
+            totalEvents?: number;
+        };
+        AdminAnalyticsEventTotal: {
+            eventType: string;
+            success?: number;
+            denied?: number;
+            total?: number;
+        };
+        AdminAnalyticsBreakdownRow: {
+            value: string;
+            total: number;
+        };
+        AdminAnalyticsResponse: {
+            range: string;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            available: boolean;
+            /** Format: date-time */
+            freshness: string;
+            summary: components["schemas"]["AdminAnalyticsSummary"];
+            previous: components["schemas"]["AdminAnalyticsSummary"];
+            deltas?: {
+                [key: string]: number;
+            };
+            daily: components["schemas"]["AdminAnalyticsDay"][];
+            events: components["schemas"]["AdminAnalyticsEventTotal"][];
+            breakdown: {
+                [key: string]: components["schemas"]["AdminAnalyticsBreakdownRow"][];
             };
         };
         PublicKeyCredential: {
@@ -3289,7 +3485,10 @@ export interface operations {
     };
     listOrganizations: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Omit member and pending-invite expansions when true */
+                summary?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4159,6 +4358,29 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    testBroker: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brokerSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connection test result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrokerTestResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listWebhooks: {
         parameters: {
             query?: never;
@@ -4551,6 +4773,16 @@ export interface operations {
             query?: {
                 cursor?: string;
                 limit?: number;
+                action?: string;
+                outcome?: string;
+                actor_id?: string;
+                event?: string;
+                search?: string;
+                organization_id?: string;
+                application_id?: string;
+                provider?: string;
+                from?: string;
+                to?: string;
             };
             header?: never;
             path?: never;
@@ -4565,6 +4797,115 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listSecurityAlerts: {
+        parameters: {
+            query?: {
+                status?: "open" | "acknowledged" | "resolved" | "unresolved";
+                severity?: string;
+                alert_type?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Security alerts ordered newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityAlertPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    acknowledgeSecurityAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SecurityAlertResolution"];
+            };
+        };
+        responses: {
+            /** @description Alert acknowledged */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityAlert"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    resolveSecurityAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SecurityAlertResolution"];
+            };
+        };
+        responses: {
+            /** @description Alert resolved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityAlert"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAdminAnalytics: {
+        parameters: {
+            query?: {
+                range?: "24h" | "7d" | "30d" | "custom";
+                from?: string;
+                to?: string;
+                organization_id?: string;
+                application_id?: string;
+                provider?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tenant authentication analytics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAnalyticsResponse"];
                 };
             };
             default: components["responses"]["Error"];
