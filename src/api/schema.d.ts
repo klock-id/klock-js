@@ -488,6 +488,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/clients/{id}/app": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateClientApp"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/apps/fetch-icon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["fetchClientIcon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMyApps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/api-keys": {
         parameters: {
             query?: never;
@@ -2281,6 +2331,47 @@ export interface components {
         AdminClient: components["schemas"]["ClientInput"] & {
             /** Format: uuid */
             id: string;
+            description?: string;
+            logo?: string;
+            launchUrl?: string;
+            published?: boolean;
+            roles?: string[];
+            userIds?: string[];
+        };
+        ClientAppInput: {
+            description?: string;
+            logo?: string;
+            launchUrl?: string;
+            /** @default false */
+            published: boolean;
+            /** @default [] */
+            roles: string[];
+            /** @default [] */
+            userIds: string[];
+        };
+        ClientApp: {
+            /** Format: uuid */
+            id: string;
+            clientId: string;
+            name: string;
+            description: string;
+            logo: string;
+            launchUrl: string;
+            published: boolean;
+            roles: string[];
+            userIds: string[];
+        };
+        FetchedAppIcon: {
+            logo: string;
+            sourceUrl: string;
+        };
+        MyApp: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            logo: string;
+            launchUrl: string;
         };
         ClientInput: {
             clientId: string;
@@ -3644,6 +3735,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Secret"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateClientApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientAppInput"];
+            };
+        };
+        responses: {
+            /** @description Updated My Apps metadata */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientApp"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    fetchClientIcon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    url: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Fetched application icon */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FetchedAppIcon"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listMyApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published applications visible to the signed-in user */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyApp"][];
                 };
             };
             default: components["responses"]["Error"];
