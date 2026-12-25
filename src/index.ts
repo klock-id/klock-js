@@ -125,7 +125,7 @@ export function createKlockClient({
   ) {
     throw new TypeError('Expected a Klock adapter name and version, e.g. react/0.1.0');
   }
-  const sdk = 'klock-js/0.3.0' + (sdkAdapter ? `; ${sdkAdapter}` : '');
+  const sdk = 'klock-js/0.4.0' + (sdkAdapter ? `; ${sdkAdapter}` : '');
   const endpoint = new URL(baseUrl, globalThis.location?.href);
   if (/[?#]/.test(endpoint.href)) throw new TypeError('Expected an API root without a query or fragment');
   const base = endpoint.href.replace(/\/+$/, '');
