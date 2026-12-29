@@ -78,7 +78,7 @@ jobs:
       - name: Publish public npm package with provenance
         run: pnpm publish --access public --provenance --no-git-checks
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: '@klock-id/js ${{ steps.meta.outputs.tag }}'
