@@ -47,14 +47,28 @@ export function hasOrg(claims: SessionClaims | undefined, orgId: string): boolea
   return Boolean(claims && orgId !== '' && claims.org_id === orgId);
 }
 
+const DEFAULT_AUTH_TIME_SKEW_SECONDS = 30;
+
 export function hasRecentAuth(
   claims: SessionClaims | undefined,
   maxAgeSeconds: number,
   nowMs: number = Date.now(),
+  clockSkewSeconds: number = DEFAULT_AUTH_TIME_SKEW_SECONDS,
 ): boolean {
-  if (!claims || claims.auth_time <= 0 || maxAgeSeconds <= 0) return false;
+  if (
+    !claims ||
+    !Number.isFinite(claims.auth_time) ||
+    claims.auth_time <= 0 ||
+    !Number.isFinite(maxAgeSeconds) ||
+    maxAgeSeconds <= 0 ||
+    !Number.isFinite(clockSkewSeconds) ||
+    clockSkewSeconds < 0
+  ) {
+    return false;
+  }
   const nowSec = Math.floor(nowMs / 1000);
-  return nowSec - claims.auth_time < maxAgeSeconds;
+  const age = nowSec - claims.auth_time;
+  return age >= -clockSkewSeconds && age < maxAgeSeconds;
 }
 
 export function extractBearerToken(authHeader: string | string[] | null | undefined): string | null {

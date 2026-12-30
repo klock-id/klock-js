@@ -18,13 +18,21 @@ export type AdminClientOptions = {
   onWarning?: (message: string) => void;
 };
 
+function isLoopbackHost(hostname: string): boolean {
+  const normalized = hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  return normalized === 'localhost' || normalized === '127.0.0.1' || normalized === '::1';
+}
+
 /**
  * Creates a typed OpenAPI client for Klock Admin, SCIM, and server-side endpoints.
  */
 export function createAdminClient(options: AdminClientOptions): Client<paths> {
   const endpoint = new URL(options.baseUrl);
-  if (/[?#]/.test(endpoint.href)) {
-    throw new TypeError('Expected an API root without a query or fragment');
+  if (!endpoint.hostname || endpoint.username || endpoint.password || /[?#]/.test(endpoint.href)) {
+    throw new TypeError('Expected an API root without credentials, query, or fragment');
+  }
+  if (endpoint.protocol !== 'https:' && !(endpoint.protocol === 'http:' && isLoopbackHost(endpoint.hostname))) {
+    throw new TypeError('Admin API baseUrl must use https (or http for localhost/loopback)');
   }
   const baseUrl = endpoint.href.replace(/\/+$/, '');
   const token = options.apiKey ?? options.bearerToken;

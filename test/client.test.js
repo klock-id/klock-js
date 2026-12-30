@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { text } from 'node:stream/consumers';
 import test from 'node:test';
-import { createKlockClient } from '@klock-id/js';
+import { createKlockClient, subscribeSessionEvents } from '@klock-id/js';
 import pkg from '../package.json' with { type: 'json' };
 
 const sdk = `klock-js/${pkg.version}`;
@@ -313,4 +313,109 @@ test('same-origin overrides and redirects cannot send a proof outside the config
   assert.equal(response.status, 307);
   assert.equal(response.headers.get('Location'), outside);
   assert.deepEqual(calls, [[switchOrg, 'old'], [`${nested}/auth/session/switch-org`, undefined], [switchOrg, 'old']]);
+});
+
+test('protected orgs and my-apps routes trigger single-flight refresh on 401 (P2-12)', async t => {
+  let rotated = false;
+  let refreshes = 0;
+  await serve(t, ({ path }) => {
+    if (path === refresh) {
+      refreshes++;
+      rotated = true;
+      return [200, { accessToken: 'new' }];
+    }
+    if (!rotated) return denied;
+    return [200, { items: [] }];
+  });
+  const client = createKlockClient({ baseUrl: root, tenant: 'acme' });
+  const [orgsRes, appsRes] = await Promise.all([
+    client.GET('/api/v1/orgs/{orgId}/members', { params: { path: { orgId: 'org-1' } } }),
+    client.GET('/api/v1/my-apps'),
+  ]);
+  assert.equal(orgsRes.response.status, 200);
+  assert.equal(appsRes.response.status, 200);
+  assert.equal(refreshes, 1);
+});
+
+test('baseUrl validation allows safe relative paths during SSR and rejects unsafe schemes (P2-28, P2-39)', () => {
+  const prevLocation = globalThis.location;
+  delete globalThis.location;
+  try {
+    const ssrClient = createKlockClient({ baseUrl: '/t/acme' });
+    assert.equal(ssrClient.baseUrl, '/t/acme');
+    assert.equal(ssrClient.tenant, 'acme');
+
+    assert.throws(() => createKlockClient({ baseUrl: 'javascript:alert(1)', tenant: 'acme' }), TypeError);
+    assert.throws(() => createKlockClient({ baseUrl: 'data:text/html,hi', tenant: 'acme' }), TypeError);
+    assert.throws(() => createKlockClient({ baseUrl: 'ftp://example.com/t/acme', tenant: 'acme' }), TypeError);
+    assert.throws(() => createKlockClient({ baseUrl: '//evil.example/t/acme', tenant: 'acme' }), TypeError);
+    assert.throws(() => createKlockClient({ baseUrl: 't/acme', tenant: 'acme' }), TypeError);
+  } finally {
+    if (prevLocation !== undefined) globalThis.location = prevLocation;
+  }
+});
+
+test('BroadcastChannel events validate tenant and origin and clear cross-origin remoteProof (P2-34, P2-38)', async t => {
+  const received = [];
+  globalThis.location = new URL('https://app.example.test/dashboard');
+  t.after(() => {
+    delete globalThis.location;
+  });
+
+  const unsubscribe = subscribeSessionEvents('acme', event => received.push(event));
+  t.after(unsubscribe);
+
+  const sender = new BroadcastChannel('klock-session:acme');
+  t.after(() => sender.close());
+
+  // Missing tenant/origin or mismatched tenant/origin must be ignored
+  sender.postMessage({ type: 'signed_out' });
+  sender.postMessage({ type: 'signed_out', tenant: 'other', origin: 'https://app.example.test' });
+  sender.postMessage({ type: 'signed_out', tenant: 'acme', origin: 'https://evil.example.test' });
+  sender.postMessage({ type: 'session_refreshed', tenant: 'acme', origin: 'https://app.example.test' });
+
+  await new Promise(resolve => setTimeout(resolve, 25));
+  assert.deepEqual(received, [{ type: 'session_refreshed' }]);
+
+  // Cross-origin CSRF proof recovery across tabs: Tab A rotates -> Tab B clears stale remoteProof
+  let currentProof = 'csrf-v1';
+  const calls = [];
+  const origin = await serve(t, ({ path, proof }) => {
+    calls.push([path, proof]);
+    if (path === session) {
+      return [200, { id: 'user' }, { 'X-CSRF-Token': currentProof }];
+    }
+    if (path === refresh) {
+      currentProof = 'csrf-v2';
+      return [200, { accessToken: 'rotated', csrfToken: currentProof }];
+    }
+    if (path === switchOrg && proof !== currentProof) {
+      return denied;
+    }
+    return [200, { accessToken: 'ok' }];
+  });
+  globalThis.location = new URL('https://app.example.test/dashboard');
+
+  const tabA = createKlockClient({ baseUrl: origin + root, tenant: 'acme' });
+  const tabB = createKlockClient({ baseUrl: origin + root, tenant: 'acme' });
+
+  // Both tabs load initial proof csrf-v1
+  await tabA.GET('/auth/session/me');
+  await tabB.GET('/auth/session/me');
+
+  // Force rotation on Tab A (simulate stale token on Tab A)
+  currentProof = 'csrf-stale-trigger';
+  await tabA.POST('/auth/session/switch-org', { body: { orgId: 'org-a' } });
+
+  // Give BroadcastChannel a tick to notify Tab B
+  await new Promise(resolve => setTimeout(resolve, 25));
+
+  // Tab B must have cleared its stale csrf-v1 and re-fetched csrf-v2 via /auth/session/me before mutating
+  calls.length = 0;
+  const resB = await tabB.POST('/auth/session/switch-org', { body: { orgId: 'org-b' } });
+  assert.equal(resB.response.status, 200);
+  assert.deepEqual(calls, [
+    [session, undefined],
+    [switchOrg, 'csrf-v2'],
+  ]);
 });

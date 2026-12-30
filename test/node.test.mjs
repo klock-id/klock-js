@@ -183,15 +183,93 @@ test('KlockVerifier enforces strict session-token contract', async () => {
       [{ alg: 'EdDSA', kid: 'ed-1' }, validClaims(issuer, { jti: '01950000-0000-4000-8000-000000000001' })],
       [{ alg: 'EdDSA', kid: 'ed-1' }, validClaims(issuer, { sub: '00000000-0000-0000-0000-000000000000' })],
       [{ alg: 'EdDSA', kid: 'ed-1' }, validClaims(issuer, { auth_time: now + 10 })],
+      [{ alg: 'EdDSA', kid: 'ed-1' }, validClaims(issuer, { roles: 'admin' })],
+      [{ alg: 'EdDSA', kid: 'ed-1' }, validClaims(issuer, { roles: null })],
+      [{ alg: 'EdDSA', kid: 'ed-1' }, validClaims(issuer, { permissions: { read: true } })],
+      [{ alg: 'EdDSA', kid: 'ed-1' }, validClaims(issuer, { permissions: [123] })],
+      [{ alg: 'EdDSA', kid: 'ed-1' }, validClaims(issuer, { amr: 'pwd' })],
     ];
 
     for (const [header, payload] of invalidCases) {
       const tok = await signJwt(header, payload, edKp.privateKey, 'EdDSA');
       await assert.rejects(() => verifier.verifyToken(tok), (err) => err instanceof KlockAuthError && err.status === 401);
     }
+
+    // Absent roles/permissions/amr default cleanly to empty arrays (P2-23)
+    const minimalClaims = validClaims(issuer);
+    delete minimalClaims.roles;
+    delete minimalClaims.permissions;
+    delete minimalClaims.amr;
+    const minimalToken = await signJwt({ alg: 'EdDSA', kid: 'ed-1' }, minimalClaims, edKp.privateKey, 'EdDSA');
+    const verifiedMinimal = await verifier.verifyToken(minimalToken);
+    assert.deepEqual(verifiedMinimal.roles, []);
+    assert.deepEqual(verifiedMinimal.permissions, []);
+    assert.deepEqual(verifiedMinimal.amr, []);
+
+    // Malformed base64url signature length wraps in KlockAuthError (P3-46)
+    const parts = minimalToken.split('.');
+    await assert.rejects(
+      () => verifier.verifyToken(`${parts[0]}.${parts[1]}.a`),
+      (err) => err instanceof KlockAuthError && err.status === 401,
+    );
   } finally {
     server.close();
   }
+});
+
+test('KlockVerifier enforces 1 MiB JWKS limit via Content-Length and bounded streaming (P1-9, P3-46)', async () => {
+  const edKp = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+  const issuer = 'https://auth.klock.id/t/acme';
+  const token = await signJwt({ alg: 'EdDSA', kid: 'ed-1' }, validClaims(issuer), edKp.privateKey, 'EdDSA');
+
+  // 1) Oversized Content-Length header rejected without reading stream
+  let streamPulled = false;
+  let streamCancelled = false;
+  const headerVerifier = createVerifier(`${issuer}/.well-known/jwks.json`, {
+    fetch: async () =>
+      new Response(
+        new ReadableStream(
+          {
+            pull(controller) {
+              streamPulled = true;
+              controller.close();
+            },
+            cancel() {
+              streamCancelled = true;
+            },
+          },
+          { highWaterMark: 0 },
+        ),
+        { status: 200, headers: { 'Content-Length': String(2 * 1024 * 1024) } },
+      ),
+  });
+  await assert.rejects(
+    () => headerVerifier.verifyToken(token),
+    (err) => err instanceof KlockAuthError && err.status === 401,
+  );
+  assert.equal(streamPulled, false);
+  assert.equal(streamCancelled, true);
+
+  // 2) Oversized chunked stream (no Content-Length) aborts early and rejects with KlockAuthError
+  let chunksServed = 0;
+  const streamVerifier = createVerifier(`${issuer}/.well-known/jwks.json`, {
+    fetch: async () =>
+      new Response(
+        new ReadableStream({
+          pull(controller) {
+            chunksServed++;
+            controller.enqueue(new Uint8Array(256 * 1024));
+            if (chunksServed >= 20) controller.close();
+          },
+        }),
+        { status: 200 },
+      ),
+  });
+  await assert.rejects(
+    () => streamVerifier.verifyToken(token),
+    (err) => err instanceof KlockAuthError && err.status === 401,
+  );
+  assert.ok(chunksServed <= 6, `expected early abort, served ${chunksServed} chunks`);
 });
 
 test('Express, Fastify, Web Request, and RBAC/step-up middleware enforce claims', async () => {
@@ -226,6 +304,11 @@ test('Express, Fastify, Web Request, and RBAC/step-up middleware enforce claims'
     assert.equal(hasOrg(webClaims, '01950000-0000-7000-8000-000000000004'), true);
     assert.equal(hasRecentAuth(webClaims, 900), true);
     assert.equal(hasRecentAuth(webClaims, 60), false);
+    // Future auth_time beyond clock skew must be rejected (P3-47)
+    const nowMs = now * 1000;
+    assert.equal(hasRecentAuth({ ...webClaims, auth_time: now + 5 }, 900, nowMs), true);
+    assert.equal(hasRecentAuth({ ...webClaims, auth_time: now + 60 }, 900, nowMs), false);
+    assert.equal(hasRecentAuth({ ...webClaims, auth_time: now + 1 }, 900, nowMs, 0), false);
 
     // Express requireAuth + optionalAuth
     const req = { headers: { authorization: `Bearer ${token}` } };
@@ -322,9 +405,36 @@ test('Webhook signature verification, pre-token parsing, middleware, and admin c
     () => verifyWebhookSignature(body, `t=${nowSec - 400},v1=${sigHex}`, secret),
     (err) => err instanceof KlockWebhookError && err.code === 'expired_signature',
   );
-  await verifyWebhookSignature(body, `t=${nowSec - 400},v1=${createHmac('sha256', secret).update(`${nowSec - 400}.${body}`).digest('hex')}`, secret, {
-    toleranceSeconds: -1,
-  });
+  // toleranceSeconds <= 0 must be rejected (P2-29)
+  await assert.rejects(
+    () => verifyWebhookSignature(body, header, secret, { toleranceSeconds: 0 }),
+    (err) => err instanceof KlockWebhookError && err.code === 'invalid_signature',
+  );
+  await assert.rejects(
+    () => verifyWebhookSignature(body, header, secret, { toleranceSeconds: -1 }),
+    (err) => err instanceof KlockWebhookError && err.code === 'invalid_signature',
+  );
+  assert.throws(() => preTokenWebhookMiddleware(secret, () => true, { toleranceSeconds: 0 }), RangeError);
+
+  // Empty webhook secret fails closed everywhere (P2-21)
+  await assert.rejects(
+    () => verifyWebhookSignature(body, header, ''),
+    (err) => err instanceof KlockWebhookError && err.code === 'invalid_signature',
+  );
+  await assert.rejects(
+    () => parsePreTokenWebhook(body, header, ''),
+    (err) => err instanceof KlockWebhookError && err.code === 'invalid_signature',
+  );
+  assert.throws(() => preTokenWebhookMiddleware('', () => true), TypeError);
+
+  // Parsed object req.body without rawBody/stream must fail closed (P2-22)
+  const parsedObjRes = mockExpressRes();
+  await preTokenWebhookMiddleware(secret, () => true)(
+    { method: 'POST', headers: { 'x-klock-signature': header }, body: payloadObj },
+    parsedObjRes,
+  );
+  assert.equal(parsedObjRes.statusCode, 400);
+  assert.deepEqual(JSON.parse(parsedObjRes.body), { code: 'invalid_payload' });
 
   // Pre-token middleware: 200, 403, 401, 405
   const okMiddleware = preTokenWebhookMiddleware(secret, async (p) => {
@@ -351,6 +461,13 @@ test('Webhook signature verification, pre-token parsing, middleware, and admin c
   const getRes = mockExpressRes();
   await okMiddleware({ method: 'GET', headers: {} }, getRes);
   assert.equal(getRes.statusCode, 405);
+
+  // Admin client enforces HTTPS (allowing HTTP only for loopback) (P2-18)
+  assert.throws(() => createAdminClient({ baseUrl: 'http://auth.klock.id/t/acme' }), TypeError);
+  assert.throws(() => createAdminClient({ baseUrl: 'ftp://auth.klock.id/t/acme' }), TypeError);
+  assert.ok(createAdminClient({ baseUrl: 'http://localhost:8080/t/acme' }));
+  assert.ok(createAdminClient({ baseUrl: 'http://127.0.0.1:8080/t/acme' }));
+  assert.ok(createAdminClient({ baseUrl: 'http://[::1]:8080/t/acme' }));
 
   // Admin client headers + one-time warning
   const warnings = [];

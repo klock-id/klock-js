@@ -93,11 +93,16 @@ function validateJwksUrl(jwksURL: string): URL {
 }
 
 function decodeBase64Url(input: string): Uint8Array<ArrayBuffer> {
-  if (!BASE64URL_RE.test(input)) {
+  if (!BASE64URL_RE.test(input) || input.length % 4 === 1) {
     throw new KlockAuthError(401, 'unauthorized', 'invalid base64url encoding');
   }
   const padded = input.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (input.length % 4)) % 4);
-  const binary = atob(padded);
+  let binary: string;
+  try {
+    binary = atob(padded);
+  } catch {
+    throw new KlockAuthError(401, 'unauthorized', 'invalid base64url encoding');
+  }
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) {
     bytes[i] = binary.charCodeAt(i);
@@ -132,7 +137,61 @@ function parseStringArray(value: unknown, field: string): string[] {
   if (!Array.isArray(value) || value.some((item) => typeof item !== 'string')) {
     throw new KlockAuthError(401, 'unauthorized', `invalid ${field} claim`);
   }
-  return value;
+  return [...value];
+}
+
+async function readBoundedText(res: Response, maxBytes: number): Promise<string> {
+  const rawLength = res.headers.get('content-length');
+  if (rawLength !== null) {
+    const trimmed = rawLength.trim();
+    if (!/^\d+$/.test(trimmed) || Number(trimmed) > maxBytes) {
+      await res.body?.cancel().catch(() => undefined);
+      throw new KlockAuthError(401, 'unauthorized', 'JWKS response exceeds maximum size');
+    }
+  }
+
+  if (res.body && typeof res.body.getReader === 'function') {
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          total += value.byteLength;
+          if (total > maxBytes) {
+            await reader.cancel().catch(() => undefined);
+            throw new KlockAuthError(401, 'unauthorized', 'JWKS response exceeds maximum size');
+          }
+          chunks.push(value);
+        }
+      }
+    } catch (err) {
+      if (err instanceof KlockAuthError) throw err;
+      throw new KlockAuthError(401, 'unauthorized', 'failed to read JWKS response');
+    } finally {
+      reader.releaseLock();
+    }
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return new TextDecoder().decode(merged);
+  }
+
+  let bodyText: string;
+  try {
+    bodyText = await res.text();
+  } catch {
+    throw new KlockAuthError(401, 'unauthorized', 'failed to read JWKS response');
+  }
+  if (new TextEncoder().encode(bodyText).byteLength > maxBytes) {
+    throw new KlockAuthError(401, 'unauthorized', 'JWKS response exceeds maximum size');
+  }
+  return bodyText;
 }
 
 async function decodeJWK(raw: RawJWK): Promise<[string, CachedKey] | null> {
@@ -248,7 +307,12 @@ export class KlockVerifier {
     const signingInput = new TextEncoder().encode(`${headerB64}.${payloadB64}`);
     const algorithm = alg === 'EdDSA' ? { name: 'Ed25519' } : { name: 'RSASSA-PKCS1-v1_5' };
 
-    const valid = await globalThis.crypto.subtle.verify(algorithm, cachedKey.key, signature, signingInput);
+    let valid: boolean;
+    try {
+      valid = await globalThis.crypto.subtle.verify(algorithm, cachedKey.key, signature, signingInput);
+    } catch {
+      throw new KlockAuthError(401, 'unauthorized', 'invalid token signature');
+    }
     if (!valid) {
       throw new KlockAuthError(401, 'unauthorized', 'invalid token signature');
     }
@@ -379,6 +443,7 @@ export class KlockVerifier {
     }
 
     if (res.status === 304) {
+      await res.body?.cancel().catch(() => undefined);
       if (this.etag) {
         this.expiresAt = now + this.ttlMs;
         if (cold && this.keys.has(requestedKid)) {
@@ -389,11 +454,14 @@ export class KlockVerifier {
     }
 
     if (res.status !== 200) {
+      await res.body?.cancel().catch(() => undefined);
       return;
     }
 
-    const bodyText = await res.text();
-    if (bodyText.length > MAX_JWKS_BYTES) {
+    let bodyText: string;
+    try {
+      bodyText = await readBoundedText(res, MAX_JWKS_BYTES);
+    } catch {
       return;
     }
 

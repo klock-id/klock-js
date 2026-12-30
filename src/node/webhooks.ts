@@ -20,7 +20,7 @@ export class KlockWebhookError extends Error {
 }
 
 export type WebhookVerifyOptions = {
-  /** Maximum allowed signature age in seconds (defaults to 300; <= 0 disables age check). */
+  /** Maximum allowed signature age in seconds (defaults to 300; must be > 0). */
   toleranceSeconds?: number;
   /** Current timestamp override in milliseconds for deterministic testing. */
   nowMs?: number;
@@ -72,6 +72,12 @@ export async function verifyWebhookSignature(
   secret: string,
   options: WebhookVerifyOptions = {},
 ): Promise<void> {
+  if (typeof secret !== 'string' || secret.trim() === '') {
+    throw new KlockWebhookError('invalid_signature', 'webhook secret must be a non-empty string');
+  }
+  if (typeof payload !== 'string' && !ArrayBuffer.isView(payload)) {
+    throw new KlockWebhookError('invalid_payload', 'webhook payload must be a raw string, Buffer, or Uint8Array');
+  }
   if (!header) {
     throw new KlockWebhookError('missing_signature', 'missing X-Klock-Signature header');
   }
@@ -98,12 +104,13 @@ export async function verifyWebhookSignature(
 
   const tolerance =
     options.toleranceSeconds === undefined ? DEFAULT_WEBHOOK_TOLERANCE_SECONDS : options.toleranceSeconds;
-  if (tolerance > 0) {
-    const nowSec = Math.floor((options.nowMs ?? Date.now()) / 1000);
-    const age = nowSec - ts;
-    if (age < -tolerance || age > tolerance) {
-      throw new KlockWebhookError('expired_signature', 'expired X-Klock-Signature timestamp');
-    }
+  if (typeof tolerance !== 'number' || !Number.isFinite(tolerance) || tolerance <= 0) {
+    throw new KlockWebhookError('invalid_signature', 'toleranceSeconds must be a positive number');
+  }
+  const nowSec = Math.floor((options.nowMs ?? Date.now()) / 1000);
+  const age = nowSec - ts;
+  if (age < -tolerance || age > tolerance) {
+    throw new KlockWebhookError('expired_signature', 'expired X-Klock-Signature timestamp');
   }
 
   const gotMac = decodeHex(sigHex);
@@ -132,7 +139,7 @@ export async function verifyWebhookSignature(
 }
 
 /**
- * Verifies an optional `X-Klock-Signature` and parses Klock's pre-token webhook JSON body.
+ * Verifies `X-Klock-Signature` and parses Klock's pre-token webhook JSON body.
  */
 export async function parsePreTokenWebhook(
   payload: string | ArrayBufferView,
@@ -140,9 +147,7 @@ export async function parsePreTokenWebhook(
   secret: string,
   options?: WebhookVerifyOptions,
 ): Promise<PreTokenPayload> {
-  if (secret !== '') {
-    await verifyWebhookSignature(payload, header, secret, options);
-  }
+  await verifyWebhookSignature(payload, header, secret, options);
   const text = typeof payload === 'string' ? payload : new TextDecoder().decode(toBytes(payload));
   let parsed: unknown;
   try {
@@ -189,9 +194,15 @@ function sendJson(res: ExpressLikeResponse, status: number, body: Record<string,
 
 async function readRawBody(req: ExpressLikeRequest): Promise<string | ArrayBufferView> {
   if (typeof req.rawBody === 'string' || ArrayBuffer.isView(req.rawBody)) {
+    if (toBytes(req.rawBody).byteLength > MAX_WEBHOOK_BODY_BYTES) {
+      throw new KlockWebhookError('invalid_payload', 'payload too large');
+    }
     return req.rawBody;
   }
   if (typeof req.body === 'string' || ArrayBuffer.isView(req.body)) {
+    if (toBytes(req.body).byteLength > MAX_WEBHOOK_BODY_BYTES) {
+      throw new KlockWebhookError('invalid_payload', 'payload too large');
+    }
     return req.body;
   }
   if (Symbol.asyncIterator in req && typeof req[Symbol.asyncIterator] === 'function') {
@@ -213,10 +224,10 @@ async function readRawBody(req: ExpressLikeRequest): Promise<string | ArrayBuffe
     }
     return merged;
   }
-  if (req.body && typeof req.body === 'object') {
-    return JSON.stringify(req.body);
-  }
-  return '';
+  throw new KlockWebhookError(
+    'invalid_payload',
+    'raw request body (string, Buffer, Uint8Array, or stream) is required',
+  );
 }
 
 /**
@@ -228,6 +239,17 @@ export function preTokenWebhookMiddleware(
   handler: (payload: PreTokenPayload) => Promise<void | boolean> | void | boolean,
   options?: WebhookVerifyOptions,
 ): (req: ExpressLikeRequest, res: ExpressLikeResponse, next?: NextFunction) => Promise<void> {
+  if (typeof secret !== 'string' || secret.trim() === '') {
+    throw new TypeError('Webhook secret must be a non-empty string');
+  }
+  if (
+    options?.toleranceSeconds !== undefined &&
+    (typeof options.toleranceSeconds !== 'number' ||
+      !Number.isFinite(options.toleranceSeconds) ||
+      options.toleranceSeconds <= 0)
+  ) {
+    throw new RangeError('Webhook toleranceSeconds must be a positive number');
+  }
   return async (req, res) => {
     if (req.method && req.method.toUpperCase() !== 'POST') {
       res.statusCode = 405;

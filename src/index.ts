@@ -2,7 +2,10 @@ import createClient, { type Client } from 'openapi-fetch';
 import type { components, paths } from './api/schema.js';
 
 export type { components, paths };
-export type KlockClient = Client<paths>;
+export type KlockClient = Client<paths> & {
+  readonly baseUrl?: string;
+  readonly tenant?: string;
+};
 export type CurrentSession = components['schemas']['CurrentSession'];
 export type KlockEvent = { type: 'session_refreshed' | 'signed_out' | 'step_up_required' };
 
@@ -65,6 +68,8 @@ const routes: Partial<Record<string, Route>> = {
 function isProtectedPath(path: string): boolean {
   if (routes[path] === 'protected') return true;
   if (path.startsWith('/api/v1/admin/')) return true;
+  if (path === '/api/v1/orgs' || path.startsWith('/api/v1/orgs/')) return true;
+  if (path === '/api/v1/my-apps' || path.startsWith('/api/v1/my-apps/')) return true;
   if (path.startsWith('/auth/broker/') && path.endsWith('/link')) return true;
   return (
     path.startsWith('/auth/account/link/') ||
@@ -76,16 +81,56 @@ function isProtectedPath(path: string): boolean {
   );
 }
 
+type SessionBroadcastPayload = {
+  type?: unknown;
+  tenant?: unknown;
+  origin?: unknown;
+  apiOrigin?: unknown;
+  senderId?: unknown;
+};
+
+function currentPageOrigin(): string {
+  return typeof globalThis.location?.origin === 'string' ? globalThis.location.origin : '';
+}
+
+function parseSessionBroadcast(
+  message: MessageEvent<SessionBroadcastPayload>,
+  expectedTenant: string,
+  expectedOrigin: string,
+  expectedApiOrigin?: string,
+  ignoreSenderId?: string,
+): { type: 'session_refreshed' | 'signed_out' } | null {
+  const data = message.data;
+  if (!data || typeof data !== 'object') return null;
+  if (message.origin && expectedOrigin && message.origin !== expectedOrigin) return null;
+  if (data.tenant !== expectedTenant) return null;
+  if (data.origin !== expectedOrigin) return null;
+  if (
+    expectedApiOrigin !== undefined &&
+    data.apiOrigin !== undefined &&
+    data.apiOrigin !== expectedApiOrigin
+  ) {
+    return null;
+  }
+  if (ignoreSenderId !== undefined && data.senderId === ignoreSenderId) return null;
+  if (data.type === 'session_refreshed' || data.type === 'signed_out') {
+    return { type: data.type };
+  }
+  return null;
+}
+
 export function subscribeSessionEvents(
   tenant: string,
   listener: (event: { type: 'session_refreshed' | 'signed_out' }) => void,
+  options?: { origin?: string },
 ): () => void {
   if (typeof BroadcastChannel === 'undefined') return () => {};
+  const expectedOrigin = options?.origin ?? currentPageOrigin();
   const channel = new BroadcastChannel(`klock-session:${tenant}`);
-  channel.onmessage = (message: MessageEvent<{ type?: string }>) => {
-    const type = message.data?.type;
-    if (type === 'session_refreshed' || type === 'signed_out') {
-      listener({ type });
+  channel.onmessage = (message: MessageEvent<SessionBroadcastPayload>) => {
+    const parsed = parseSessionBroadcast(message, tenant, expectedOrigin);
+    if (parsed) {
+      listener(parsed);
     }
   };
   return () => {
@@ -112,6 +157,47 @@ function tenantFromBaseUrl(endpoint: URL): string | undefined {
   }
 }
 
+function parseBaseUrl(baseUrl: string): { base: string; endpoint: URL; isRelative: boolean } {
+  if (typeof baseUrl !== 'string' || baseUrl.trim() === '') {
+    throw new TypeError('Expected a non-empty baseUrl');
+  }
+  if (/[?#]/.test(baseUrl)) {
+    throw new TypeError('Expected an API root without a query or fragment');
+  }
+  if (baseUrl.startsWith('//')) {
+    throw new TypeError('Protocol-relative baseUrl is not allowed');
+  }
+  if (baseUrl.startsWith('/')) {
+    const normalizedPath = baseUrl.replace(/\/+$/, '') || '/';
+    const locationHref = typeof globalThis.location?.href === 'string' ? globalThis.location.href : undefined;
+    const endpoint = new URL(normalizedPath, locationHref ?? 'http://klock.invalid');
+    if (/[?#]/.test(endpoint.href)) {
+      throw new TypeError('Expected an API root without a query or fragment');
+    }
+    const base = locationHref
+      ? endpoint.href.replace(/\/+$/, '')
+      : normalizedPath === '/'
+        ? ''
+        : normalizedPath;
+    return { base, endpoint, isRelative: true };
+  }
+  let endpoint: URL;
+  try {
+    endpoint = new URL(baseUrl);
+  } catch {
+    throw new TypeError('Expected baseUrl to be an http(s) URL or a relative path starting with /');
+  }
+  if (endpoint.protocol !== 'http:' && endpoint.protocol !== 'https:') {
+    throw new TypeError('Expected baseUrl to use http: or https:');
+  }
+  if (endpoint.username || endpoint.password || /[?#]/.test(endpoint.href)) {
+    throw new TypeError('Expected an API root without credentials, query, or fragment');
+  }
+  return { base: endpoint.href.replace(/\/+$/, ''), endpoint, isRelative: false };
+}
+
+let clientCounter = 0;
+
 export function createKlockClient({
   baseUrl,
   tenant,
@@ -126,9 +212,7 @@ export function createKlockClient({
     throw new TypeError('Expected a Klock adapter name and version, e.g. react/0.1.0');
   }
   const sdk = 'klock-js/0.4.0' + (sdkAdapter ? `; ${sdkAdapter}` : '');
-  const endpoint = new URL(baseUrl, globalThis.location?.href);
-  if (/[?#]/.test(endpoint.href)) throw new TypeError('Expected an API root without a query or fragment');
-  const base = endpoint.href.replace(/\/+$/, '');
+  const { base, endpoint, isRelative } = parseBaseUrl(baseUrl);
   const derivedTenant = tenantFromBaseUrl(endpoint);
   if (tenant !== undefined && derivedTenant !== undefined && tenant !== derivedTenant) {
     throw new TypeError('Expected tenant to match the baseUrl /t/<tenant> path segment');
@@ -137,18 +221,51 @@ export function createKlockClient({
   if (!resolvedTenant) {
     throw new TypeError('Expected tenant or a baseUrl under /t/<tenant>');
   }
-  const sameOrigin = !globalThis.location || endpoint.origin === location.origin;
+  const pageOrigin = currentPageOrigin();
+  const sameOrigin = isRelative || !globalThis.location || endpoint.origin === location.origin;
   const prefix = `__Host-klk_csrf_${resolvedTenant}=`;
+  const senderId = `klk-${++clientCounter}-${Math.random().toString(36).slice(2)}`;
   let remoteProof: string | undefined;
   let restoring: Promise<void> | undefined;
   let warnedSdkAdvisory = false;
+  let syncChannel: BroadcastChannel | undefined;
+
+  if (!sameOrigin && typeof BroadcastChannel !== 'undefined') {
+    syncChannel = new BroadcastChannel(`klock-session:${resolvedTenant}`);
+    (syncChannel as unknown as { unref?: () => void }).unref?.();
+    syncChannel.onmessage = (message: MessageEvent<SessionBroadcastPayload>) => {
+      const parsed = parseSessionBroadcast(
+        message,
+        resolvedTenant,
+        currentPageOrigin() || pageOrigin,
+        endpoint.origin,
+        senderId,
+      );
+      if (parsed) {
+        // Another tab rotated or ended the session; clear cached cross-origin CSRF proof
+        // so the next mutation fetches a fresh proof from /auth/session/me.
+        remoteProof = undefined;
+      }
+    };
+  }
 
   function broadcast(type: 'session_refreshed' | 'signed_out') {
     onEvent?.({ type });
     if (typeof BroadcastChannel === 'undefined') return;
+    const payload = {
+      type,
+      tenant: resolvedTenant,
+      origin: currentPageOrigin() || pageOrigin,
+      apiOrigin: endpoint.origin,
+      senderId,
+    };
+    if (syncChannel) {
+      syncChannel.postMessage(payload);
+      return;
+    }
     const channel = new BroadcastChannel(`klock-session:${resolvedTenant}`);
     try {
-      channel.postMessage({ type });
+      channel.postMessage(payload);
     } finally {
       channel.close();
     }
@@ -292,15 +409,28 @@ export function createKlockClient({
     onRequest({ request, options }) {
       request.headers.set('X-Klock-SDK', sdk);
       // An override can also point at a nested path on the same server.
-      if (
-        options.baseUrl === base ||
-        new URL(options.baseUrl, globalThis.location?.href).href.replace(/\/+$/, '') === base
-      ) {
+      let matchesBase = options.baseUrl === base;
+      if (!matchesBase && typeof options.baseUrl === 'string') {
+        try {
+          const resolved =
+            typeof globalThis.location?.href === 'string'
+              ? new URL(options.baseUrl, globalThis.location.href).href.replace(/\/+$/, '')
+              : new URL(options.baseUrl).href.replace(/\/+$/, '');
+          matchesBase = resolved === base;
+        } catch {
+          matchesBase = false;
+        }
+      }
+      if (matchesBase) {
         scopedRequests.add(request);
       }
     },
   });
-  return client;
+  Object.defineProperties(client, {
+    baseUrl: { value: base, enumerable: false, writable: false, configurable: false },
+    tenant: { value: resolvedTenant, enumerable: false, writable: false, configurable: false },
+  });
+  return client as KlockClient;
 }
 
 export * from './recipes.js';
