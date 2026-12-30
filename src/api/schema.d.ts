@@ -244,6 +244,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/users/{id}/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["unlockUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users/{id}/sessions": {
         parameters: {
             query?: never;
@@ -345,6 +363,282 @@ export interface paths {
         put?: never;
         post: operations["inviteMember"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        /** Delegated organization console overview (authorized for klock.admin or org.admin of orgId) */
+        get: operations["getDelegatedOrg"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["setDelegatedOrgMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/members/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["removeDelegatedOrgMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createDelegatedOrgInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/invites/{inviteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                inviteId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["cancelDelegatedOrgInvite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/audit-logs": {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        get: operations["listDelegatedOrgAuditLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/scim/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createDelegatedOrgScimToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/scim/tokens/{tokenId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revokeDelegatedOrgScimToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/setup-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate a time-limited self-service IT admin setup link for this organization */
+        post: operations["createOrgSetupLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/setup-links/{linkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revokeOrgSetupLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/org-setup/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect scoped organization SSO/SCIM setup state authenticated by X-Klock-Setup-Token */
+        get: operations["getOrgSetupSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/org-setup/sso/{brokerSlug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brokerSlug: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Configure an enterprise SAML or OIDC provider bound strictly to the setup link organization */
+        put: operations["upsertOrgSetupSso"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/org-setup/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start or verify DNS TXT ownership for an organization email domain */
+        post: operations["verifyOrgSetupDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/org-setup/scim/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue an org-scoped SCIM 2.0 bearer token for the setup link organization */
+        post: operations["createOrgSetupScimToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/org-setup/scim/tokens/{tokenId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revokeOrgSetupScimToken"];
         options?: never;
         head?: never;
         patch?: never;
@@ -488,6 +782,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/clients/{id}/preview-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Simulate decoded ID token, access token, and UserInfo claims for a user without minting live tokens */
+        post: operations["previewClientToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/clients/{id}/app": {
         parameters: {
             query?: never;
@@ -500,6 +813,130 @@ export interface paths {
         get?: never;
         put: operations["updateClientApp"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/clients/{id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        get: operations["listClientSessions"];
+        put?: never;
+        post?: never;
+        delete: operations["revokeClientSessions"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/clients/{id}/sessions/{grantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+                grantId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revokeClientSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/client-scopes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listClientScopes"];
+        put?: never;
+        post: operations["createClientScope"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/client-scopes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateClientScope"];
+        post?: never;
+        delete: operations["deleteClientScope"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/saml-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listSamlApps"];
+        put?: never;
+        post: operations["createSamlApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/saml-apps/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateSamlApp"];
+        post?: never;
+        delete: operations["deleteSamlApp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/saml-apps/{id}/preview-assertion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Simulate SAML 2.0 access policy, NameID, attribute statements, and unsigned assertion XML for a user */
+        post: operations["previewSamlAssertion"];
         delete?: never;
         options?: never;
         head?: never;
@@ -692,6 +1129,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/scim/outbound": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listOutboundScimTargets"];
+        put?: never;
+        post: operations["createOutboundScimTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/scim/outbound/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        get: operations["getOutboundScimTarget"];
+        put: operations["updateOutboundScimTarget"];
+        post?: never;
+        delete: operations["deleteOutboundScimTarget"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/scim/outbound/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["testOutboundScimTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/scim/outbound/{id}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["syncOutboundScimTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/scim/outbound/{id}/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        get: operations["listOutboundScimJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/domain-verifications": {
         parameters: {
             query?: never;
@@ -756,6 +1281,23 @@ export interface paths {
         put?: never;
         /** Probe a configured identity provider endpoint or validate SAML metadata */
         post: operations["testBroker"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sso/test-routing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trace how an email address resolves across domain verification, organizations, identity providers, and MFA policy */
+        post: operations["testSsoRouting"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2131,6 +2673,8 @@ export interface components {
             firstName?: string;
             lastName?: string;
             picture?: string;
+            /** @description IANA timezone identifier (e.g. America/Los_Angeles) */
+            zoneinfo?: string;
             tenant: string;
             roles: string[];
             permissions: string[];
@@ -2144,18 +2688,91 @@ export interface components {
             mfaMethods?: string[];
             /** @description Linked external provider identifiers */
             linkedProviders?: string[];
+            /** @description Organizations where this user holds delegated org.admin access */
+            adminOrganizations?: components["schemas"]["SessionOrgSummary"][];
+        };
+        SessionOrgSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+        };
+        DelegatedOrgMember: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            userId: string;
+            /** Format: uuid */
+            roleId: string;
+            roleName?: string;
+            email: string;
+            name?: string;
+            source?: string;
+        };
+        OrgSetupLinkInfo: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            orgId: string;
+            label?: string;
+            allowedScopes: string[];
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            revokedAt?: string;
+            /** Format: date-time */
+            lastUsedAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CreateOrgSetupLinkRequest: {
+            label?: string;
+            allowedScopes?: string[];
+            ttlHours?: number;
+        };
+        OrgSetupLinkCreated: {
+            link: components["schemas"]["OrgSetupLinkInfo"];
+            token: string;
+            setupPath: string;
+        };
+        DelegatedOrgConsole: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            members: components["schemas"]["DelegatedOrgMember"][];
+            invites: components["schemas"]["OrgInvite"][];
+            roles: components["schemas"]["AdminRole"][];
+            brokers: components["schemas"]["Broker"][];
+            scimTokens: components["schemas"]["ScimToken"][];
+            scimGroups: components["schemas"]["ScimGroup"][];
+            setupLinks: components["schemas"]["OrgSetupLinkInfo"][];
+        };
+        OrgSetupSession: {
+            organization: components["schemas"]["SessionOrgSummary"];
+            allowedScopes: string[];
+            /** Format: date-time */
+            expiresAt: string;
+            roles: components["schemas"]["AdminRole"][];
+            brokers: components["schemas"]["Broker"][];
+            scimTokens: components["schemas"]["ScimToken"][];
+            scimEndpointUrl: string;
+            issuerUrl: string;
         };
         UpdateProfileRequest: {
             name?: string;
             firstName?: string;
             lastName?: string;
             picture?: string;
+            zoneinfo?: string;
         };
         UserProfile: {
             name?: string;
             firstName?: string;
             lastName?: string;
             picture?: string;
+            /** @description IANA timezone identifier (e.g. America/Los_Angeles) */
+            zoneinfo?: string;
         };
         AdminUser: {
             /** Format: uuid */
@@ -2180,6 +2797,8 @@ export interface components {
             /** Format: date-time */
             lastSignInAt?: string;
             externalId?: string;
+            /** @description One-time password setup link returned only on creation when generateSetupLink or sendSetupEmail is true */
+            setupUrl?: string;
         };
         AdminDirectory: {
             users: components["schemas"]["AdminUser"][];
@@ -2197,6 +2816,12 @@ export interface components {
             roleName: string;
             source: string;
         };
+        UserIdentitySummary: {
+            provider: string;
+            providerSub?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
         AdminUserDetail: {
             user: components["schemas"]["AdminUser"];
             roles: components["schemas"]["AdminRole"][];
@@ -2204,6 +2829,8 @@ export interface components {
             sessions: components["schemas"]["AdminSession"][];
             passkeys: components["schemas"]["Passkey"][];
             activity: components["schemas"]["AuditEntry"][];
+            identities?: components["schemas"]["UserIdentitySummary"][];
+            lockedOut?: boolean;
         };
         Passkey: {
             /** Format: uuid */
@@ -2269,6 +2896,16 @@ export interface components {
             lastName?: string;
             /** @default true */
             emailVerified: boolean;
+            /**
+             * @description Send a one-time password setup link email after creating the user
+             * @default false
+             */
+            sendSetupEmail: boolean;
+            /**
+             * @description Generate and return a one-time setupUrl in the 201 response
+             * @default false
+             */
+            generateSetupLink: boolean;
             roleIds?: string[];
             publicMetadata?: {
                 [key: string]: unknown;
@@ -2414,6 +3051,97 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        OutboundScimTarget: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            baseUrl: string;
+            /** @enum {string} */
+            authType: "bearer" | "oauth2_client_credentials";
+            oauthTokenUrl?: string;
+            oauthClientId?: string;
+            oauthScopes?: string;
+            enabled: boolean;
+            syncUsers: boolean;
+            syncGroups: boolean;
+            /** @enum {string} */
+            deprovisionAction: "deactivate" | "delete";
+            /** @enum {string} */
+            scopeMode: "all_users" | "assigned_roles" | "app_policy";
+            allowedRoleIds: string[];
+            /** Format: uuid */
+            oauthClientIdRef?: string;
+            /** Format: uuid */
+            samlAppIdRef?: string;
+            linkedAppName?: string;
+            linkedAppProtocol?: string;
+            /** Format: date-time */
+            lastSyncAt?: string;
+            lastSyncStatus: string;
+            lastSyncError: string;
+            linkedUsers: number;
+            linkedGroups: number;
+            pendingJobs: number;
+            failedJobs: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        OutboundScimTargetInput: {
+            name: string;
+            /** Format: uri */
+            baseUrl: string;
+            /** @enum {string} */
+            authType?: "bearer" | "oauth2_client_credentials";
+            /** @description Bearer token or OAuth2 client secret (required on create; optional on update to preserve existing secret). */
+            secret?: string;
+            oauthTokenUrl?: string;
+            oauthClientId?: string;
+            oauthScopes?: string;
+            enabled?: boolean;
+            syncUsers?: boolean;
+            syncGroups?: boolean;
+            /** @enum {string} */
+            deprovisionAction?: "deactivate" | "delete";
+            /** @enum {string} */
+            scopeMode?: "all_users" | "assigned_roles" | "app_policy";
+            allowedRoleIds?: string[];
+            /** Format: uuid */
+            oauthClientIdRef?: string;
+            /** Format: uuid */
+            samlAppIdRef?: string;
+        };
+        OutboundScimTestResult: {
+            ok: boolean;
+            statusCode: number;
+            latencyMs: number;
+            message: string;
+            supportsPatch: boolean;
+            supportsFilter: boolean;
+        };
+        OutboundScimJob: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            targetId: string;
+            operation: string;
+            resourceType: string;
+            /** Format: uuid */
+            localId?: string;
+            /** @enum {string} */
+            status: "pending" | "delivered" | "dead";
+            attempts: number;
+            httpStatus: number;
+            latencyMs: number;
+            errorSummary: string;
+            /** Format: date-time */
+            nextRetryAt: string;
+            /** Format: date-time */
+            deliveredAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
         ScimGroupMappingInput: {
             /** Format: uuid */
             organizationId?: string;
@@ -2423,12 +3151,22 @@ export interface components {
         AdminClient: components["schemas"]["ClientInput"] & {
             /** Format: uuid */
             id: string;
-            description?: string;
             logo?: string;
             launchUrl?: string;
             published?: boolean;
             roles?: string[];
             userIds?: string[];
+        };
+        AdminClientSession: {
+            grantId: string;
+            userId?: string;
+            email?: string;
+            scope: string;
+            grantType: string;
+            /** Format: date-time */
+            issuedAt: string;
+            /** Format: date-time */
+            expiresAt: string;
         };
         ClientAppInput: {
             description?: string;
@@ -2473,6 +3211,11 @@ export interface components {
             redirectUris: string[];
             scopes: string[];
             /**
+             * @description Scopes automatically included in tokens for this client when not explicitly requested.
+             * @default []
+             */
+            defaultScopes: string[];
+            /**
              * @description Require PKCE S256 for authorization code flows. Public clients always require PKCE.
              * @default true
              */
@@ -2482,6 +3225,153 @@ export interface components {
              * @default []
              */
             postLogoutRedirectUris: string[];
+            /**
+             * @description Whether this client can authenticate users or exchange tokens.
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * @description Require user consent on authorization code sign-ins.
+             * @default true
+             */
+            consentRequired: boolean;
+            /**
+             * @description Allowed browser origins for this client.
+             * @default []
+             */
+            webOrigins: string[];
+            /**
+             * @description Base URL prepended to relative client URLs.
+             * @default
+             */
+            rootUrl: string;
+            /**
+             * @description Default client application home URL.
+             * @default
+             */
+            homeUrl: string;
+            /**
+             * @description Client administration endpoint URL.
+             * @default
+             */
+            adminUrl: string;
+            /**
+             * @description Hosted login theme identifier for this client.
+             * @default klock.v1
+             */
+            loginTheme: string;
+            /**
+             * @description Display client branding banner on hosted login and consent screens.
+             * @default false
+             */
+            displayClientOnScreen: boolean;
+            /**
+             * @description Custom text shown on the consent screen.
+             * @default
+             */
+            consentScreenText: string;
+            /**
+             * @description Sanitized HTML snippet rendered on the client's hosted login and consent screens.
+             * @default
+             */
+            loginHtml: string;
+            /**
+             * @description Sanitized CSS rules applied to the client's hosted login and consent screens.
+             * @default
+             */
+            loginCss: string;
+            /**
+             * @description Enable OIDC front-channel logout for this client.
+             * @default false
+             */
+            frontChannelLogoutEnabled: boolean;
+            /**
+             * @description Exact HTTPS or loopback URL notified on backchannel logout.
+             * @default
+             */
+            backchannelLogoutUrl: string;
+            /**
+             * @description Include sid claim in backchannel logout tokens.
+             * @default true
+             */
+            backchannelLogoutSessionRequired: boolean;
+            /**
+             * @description Revoke offline refresh tokens on backchannel logout.
+             * @default false
+             */
+            backchannelLogoutRevokeOffline: boolean;
+            /**
+             * @description Require confirmation before completing RP-initiated logout.
+             * @default true
+             */
+            logoutConfirmation: boolean;
+            /**
+             * @description Require DPoP-bound access tokens for this client.
+             * @default false
+             */
+            requireDpop: boolean;
+            /**
+             * @description Optional summary shown in client settings and My Apps.
+             * @default
+             */
+            description: string;
+            /**
+             * @description Always display this client in the user-facing application directory.
+             * @default false
+             */
+            alwaysDisplayInUi: boolean;
+            /**
+             * @description Whether any tenant user can sign in or only assigned roles/users.
+             * @default everyone
+             * @enum {string}
+             */
+            accessPolicy: "everyone" | "assigned";
+            /**
+             * @description Tenant role names allowed to sign in when accessPolicy is assigned.
+             * @default []
+             */
+            allowedRoles: string[];
+            /**
+             * @description Tenant user IDs allowed to sign in when accessPolicy is assigned.
+             * @default []
+             */
+            allowedUserIds: string[];
+            /**
+             * @description Access token lifetime in seconds (0 uses tenant default of 600s).
+             * @default 0
+             */
+            accessTokenTtlSeconds: number;
+            /**
+             * @description ID token lifetime in seconds (0 matches access token lifetime).
+             * @default 0
+             */
+            idTokenTtlSeconds: number;
+            /**
+             * @description Refresh token lifetime in seconds (0 uses tenant default of 30 days).
+             * @default 0
+             */
+            refreshTokenTtlSeconds: number;
+            /**
+             * @description Maximum authentication age in seconds before re-authentication is required (0 disables).
+             * @default 0
+             */
+            defaultMaxAgeSeconds: number;
+            /**
+             * @description Preferred ID token signing algorithm (empty uses tenant active key).
+             * @default
+             * @enum {string}
+             */
+            idTokenSignedResponseAlg: "" | "EdDSA" | "RS256";
+            /**
+             * @description HTTPS or loopback JWKS endpoint URI for private_key_jwt client authentication.
+             * @default
+             */
+            jwksUri: string;
+            /**
+             * @description Inline public JWKS JSON for private_key_jwt client authentication.
+             * @default
+             */
+            jwksJson: string;
             tokenEndpointAuthMethod?: components["schemas"]["TokenEndpointAuthMethod"];
         };
         /**
@@ -2489,7 +3379,169 @@ export interface components {
          * @default client_secret_basic
          * @enum {string}
          */
-        TokenEndpointAuthMethod: "none" | "client_secret_basic" | "client_secret_post" | "client_secret_both";
+        TokenEndpointAuthMethod: "none" | "client_secret_basic" | "client_secret_post" | "client_secret_both" | "private_key_jwt";
+        ClientScopeClaimMapper: {
+            claim: string;
+            source: string;
+            /** @default true */
+            addToIdToken: boolean;
+            /** @default false */
+            addToAccessToken: boolean;
+            /** @default true */
+            addToUserinfo: boolean;
+        };
+        ClientScopeInput: {
+            name: string;
+            /** @default  */
+            description: string;
+            /**
+             * @default openid-connect
+             * @enum {string}
+             */
+            protocol: "openid-connect";
+            /**
+             * @default optional
+             * @enum {string}
+             */
+            assignedType: "default" | "optional" | "none";
+            /** @default true */
+            includeInTokenScope: boolean;
+            /** @default true */
+            displayOnConsentScreen: boolean;
+            /** @default  */
+            consentScreenText: string;
+            /** @default [] */
+            claims: components["schemas"]["ClientScopeClaimMapper"][];
+        };
+        AdminClientScope: components["schemas"]["ClientScopeInput"] & {
+            /** Format: uuid */
+            id: string;
+            builtIn: boolean;
+        };
+        SAMLAppInput: {
+            name: string;
+            slug?: string;
+            entityId: string;
+            /** Format: uri */
+            acsUrl: string;
+            /** @default email */
+            nameIdFormat: string;
+            attributeMapping?: {
+                [key: string]: string;
+            };
+            /** @default true */
+            signAssertion: boolean;
+            /** @default true */
+            signResponse: boolean;
+            /** @default true */
+            enabled: boolean;
+            /** @default everyone */
+            accessPolicy: string;
+            /** @default [] */
+            allowedRoleIds: string[];
+            /** @default [] */
+            allowedUserIds: string[];
+            /** @default false */
+            alwaysDisplayInUi: boolean;
+            launchUrl?: string;
+            logoUrl?: string;
+            description?: string;
+        };
+        AdminSAMLApp: components["schemas"]["SAMLAppInput"] & {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            idpInitUrl: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AdminSAMLAppsResponse: {
+            idpEntityId: string;
+            idpSsoUrl: string;
+            idpMetadataUrl: string;
+            idpCertPem: string;
+            apps: components["schemas"]["AdminSAMLApp"][];
+        };
+        TokenPreviewRequest: {
+            /** Format: uuid */
+            userId: string;
+            /** Format: uuid */
+            orgId?: string;
+            scope?: string;
+        };
+        TokenClaimSource: {
+            claim: string;
+            source: string;
+            scope: string;
+            targets: string[];
+        };
+        TokenPreviewResponse: {
+            effectiveScope: string;
+            allowed: boolean;
+            denyReason?: string;
+            accessTokenClaims: {
+                [key: string]: unknown;
+            };
+            idTokenClaims: {
+                [key: string]: unknown;
+            };
+            userinfoClaims: {
+                [key: string]: unknown;
+            };
+            claimSources: components["schemas"]["TokenClaimSource"][];
+        };
+        SamlAssertionPreviewRequest: {
+            /** Format: uuid */
+            userId: string;
+        };
+        SamlAssertionPreviewResponse: {
+            allowed: boolean;
+            denyReason?: string;
+            nameId: string;
+            nameIdFormat: string;
+            audience: string;
+            acsUrl: string;
+            attributes: {
+                [key: string]: string[];
+            };
+            assertionXml: string;
+        };
+        SsoRoutingTestRequest: {
+            /** Format: email */
+            email: string;
+        };
+        SsoRoutingMatchedOrg: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+        };
+        SsoRoutingMatchedBroker: {
+            slug: string;
+            name: string;
+            protocol: string;
+            enabled: boolean;
+            domainVerified: boolean;
+            /** Format: uuid */
+            organizationId?: string;
+        };
+        SsoRoutingStep: {
+            stage: string;
+            status: string;
+            detail: string;
+        };
+        SsoRoutingTestResponse: {
+            email: string;
+            domain: string;
+            userExists: boolean;
+            route: string;
+            matchedOrganization?: components["schemas"]["SsoRoutingMatchedOrg"];
+            matchedBroker?: components["schemas"]["SsoRoutingMatchedBroker"];
+            mfaPolicy: string;
+            mfaRequiredForRoute: boolean;
+            availableMethods: string[];
+            steps: components["schemas"]["SsoRoutingStep"][];
+        };
         AdminAPIKey: {
             /** Format: uuid */
             id: string;
@@ -2521,6 +3573,7 @@ export interface components {
             provider?: string;
             slug?: string;
             name?: string;
+            organizationName?: string;
             protocol?: string;
             startUrl?: string;
         };
@@ -2540,6 +3593,7 @@ export interface components {
             /** @description Verified email domains routed to this broker for Home Realm Discovery */
             emailDomains?: string[];
             enabled?: boolean;
+            verifiedEmailOptIn?: boolean;
             /** Format: uuid */
             organizationId?: string;
         };
@@ -2669,6 +3723,31 @@ export interface components {
              * @enum {string}
              */
             mfaPolicy: "optional" | "required_all" | "required_non_sso";
+            smsOtpEnabled?: boolean;
+            failedLoginLimit?: number;
+            failedLoginWindowSeconds?: number;
+            lockoutSeconds?: number;
+            credentialIpRateLimit?: number;
+            credentialIpRateWindowSeconds?: number;
+            preTokenWebhookUrl?: string;
+            preTokenWebhookSecret?: string;
+            preTokenWebhookFailOpen?: boolean;
+        };
+        /** @description Partial security policy update; omitted fields keep their stored values. */
+        SecurityPolicyUpdate: {
+            blockBreachedPasswords?: boolean;
+            maxConcurrentSessions?: number;
+            selfSignup?: boolean;
+            allowedOrigins?: string[];
+            botProvider?: string;
+            siteKey?: string;
+            botSecret?: string;
+            autoLinkVerifiedEmails?: boolean;
+            /**
+             * @description Per-tenant MFA enforcement policy
+             * @enum {string}
+             */
+            mfaPolicy?: "optional" | "required_all" | "required_non_sso";
             smsOtpEnabled?: boolean;
             failedLoginLimit?: number;
             failedLoginWindowSeconds?: number;
@@ -3439,6 +4518,27 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    unlockUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Account lockout cleared */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listSessions: {
         parameters: {
             query?: never;
@@ -3611,6 +4711,389 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Secret"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDelegatedOrg: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scoped organization details, members, invites, roles, brokers, SCIM resources, and active setup links */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelegatedOrgConsole"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setDelegatedOrgMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    userId?: string;
+                    email?: string;
+                    /** Format: uuid */
+                    roleId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Organization member assigned */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    removeDelegatedOrgMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Organization member removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createDelegatedOrgInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    email: string;
+                    /** Format: uuid */
+                    roleId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description One-time invitation token */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Secret"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    cancelDelegatedOrgInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                inviteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitation revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listDelegatedOrgAuditLogs: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recent audit events scoped strictly to this organization */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createDelegatedOrgScimToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** Format: uuid */
+                    roleId: string;
+                    /** Format: date-time */
+                    expiresAt?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created org-scoped SCIM token */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScimTokenSecret"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    revokeDelegatedOrgScimToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SCIM token revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createOrgSetupLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateOrgSetupLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Created self-service setup link with one-time token */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSetupLinkCreated"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    revokeOrgSetupLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Setup link revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getOrgSetupSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scoped self-service organization setup state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSetupSession"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    upsertOrgSetupSso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brokerSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Broker"];
+            };
+        };
+        responses: {
+            /** @description Organization SSO provider saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    verifyOrgSetupDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    domain: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Domain verification record or status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainVerification"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createOrgSetupScimToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** Format: uuid */
+                    roleId: string;
+                    /** Format: date-time */
+                    expiresAt?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created org-scoped SCIM token */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScimTokenSecret"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    revokeOrgSetupScimToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SCIM token revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };
@@ -3939,6 +5422,33 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    previewClientToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Simulated OIDC token and UserInfo claims */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenPreviewResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     updateClientApp: {
         parameters: {
             query?: never;
@@ -3961,6 +5471,287 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClientApp"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listClientSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active OAuth grants/sessions for this client */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminClientSession"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    revokeClientSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All client sessions revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    revokeClientSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+                grantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Client session revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listClientScopes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Registered tenant client scopes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminClientScope"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createClientScope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientScopeInput"];
+            };
+        };
+        responses: {
+            /** @description Created client scope */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminClientScope"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateClientScope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientScopeInput"];
+            };
+        };
+        responses: {
+            /** @description Updated client scope */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminClientScope"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteClientScope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Client scope deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listSamlApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Registered SAML 2.0 service provider applications and tenant IdP metadata */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSAMLAppsResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createSamlApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SAMLAppInput"];
+            };
+        };
+        responses: {
+            /** @description Created SAML application */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSAMLApp"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateSamlApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SAMLAppInput"];
+            };
+        };
+        responses: {
+            /** @description Updated SAML application */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSAMLApp"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteSamlApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SAML application deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewSamlAssertion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SamlAssertionPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Simulated SAML 2.0 assertion preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SamlAssertionPreviewResponse"];
                 };
             };
             default: components["responses"]["Error"];
@@ -4266,6 +6057,192 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    listOutboundScimTargets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Outbound SCIM 2.0 provisioning targets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundScimTarget"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createOutboundScimTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutboundScimTargetInput"];
+            };
+        };
+        responses: {
+            /** @description Created outbound SCIM target */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundScimTarget"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getOutboundScimTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Outbound SCIM target details */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundScimTarget"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateOutboundScimTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutboundScimTargetInput"];
+            };
+        };
+        responses: {
+            /** @description Updated outbound SCIM target */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundScimTarget"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteOutboundScimTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Outbound SCIM target deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    testOutboundScimTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Outbound SCIM connectivity check result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundScimTestResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    syncOutboundScimTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Full reconciliation job queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundScimJob"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listOutboundScimJobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recent outbound SCIM delivery jobs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundScimJob"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     verifyEmailDomain: {
         parameters: {
             query?: never;
@@ -4376,6 +6353,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BrokerTestResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    testSsoRouting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SsoRoutingTestRequest"];
+            };
+        };
+        responses: {
+            /** @description Simulated sign-in routing trace */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoRoutingTestResponse"];
                 };
             };
             default: components["responses"]["Error"];
@@ -4735,7 +6737,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SecurityPolicy"];
+                "application/json": components["schemas"]["SecurityPolicyUpdate"];
             };
         };
         responses: {
