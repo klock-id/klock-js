@@ -106,6 +106,25 @@ export interface paths {
         patch: operations["updateTenant"];
         trace?: never;
     };
+    "/internal/v1/tenants/{id}/saml-diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        /** Read configured SAML certificate and metadata expiry dates for one tenant */
+        get: operations["getTenantSamlDiagnostics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/v1/tenants/{id}/users/import": {
         parameters: {
             query?: never;
@@ -2665,6 +2684,19 @@ export interface components {
             /** @enum {string} */
             status?: "active" | "suspended";
         };
+        SAMLCertificateDiagnostics: {
+            connections: {
+                [key: string]: components["schemas"]["SAMLCertificateDates"];
+            };
+            partial: boolean;
+        };
+        SAMLCertificateDates: {
+            /** Format: date-time */
+            spExpiresAt?: string;
+            idpExpiresAt?: string[];
+            /** Format: date-time */
+            metadataExpiresAt?: string;
+        };
         CurrentSession: {
             /** Format: uuid */
             id: string;
@@ -4249,6 +4281,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getTenantSamlDiagnostics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configured SAML expiry diagnostics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SAMLCertificateDiagnostics"];
+                };
             };
             default: components["responses"]["Error"];
         };
